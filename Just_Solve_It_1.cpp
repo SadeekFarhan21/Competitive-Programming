@@ -1,93 +1,101 @@
 #include <bits/stdc++.h>
 using namespace std;
 #define int long long int
-
-int sigma(int num)
+vector<pair<int, int>> primeFactorization(int n)
 {
-    int total = 1;
+    vector<pair<int, int>> factors;
 
-    for (int i = 2; (int)i * i <= num; i++)
+    int count = 0;
+    while (n % 2 == 0)
     {
-        if (num % i == 0)
+        count++;
+        n /= 2;
+    }
+    if (count > 0)
+        factors.push_back({2, count});
+
+    for (int i = 3; i * i <= n; i += 2)
+    {
+        count = 0;
+        while (n % i == 0)
         {
-            int e = 0;
-            do
-            {
-                e++;
-                num /= i;
-            } while (num % i == 0);
-
-            int sum = 0, pow = 1;
-            do
-            {
-                sum += pow;
-                pow *= i;
-            } while (e-- > 0);
-            total *= sum;
+            count++;
+            n /= i;
         }
+        if (count > 0)
+            factors.push_back({i, count});
     }
-    if (num > 1)
+
+    if (n > 1)
     {
-        total *= (1 + num);
+        factors.push_back({n, 1});
     }
-    return total;
+
+    return factors;
 }
 
-int d(int num)
+int divisor_sum(int n)
 {
-    int total = 1;
-    for (int i = 2; (int)i * i <= num; i++)
+    vector<pair<int, int>> factors = primeFactorization(n);
+    int sum = 1;
+    for (auto &factor : factors)
     {
-        if (num % i == 0)
+        int p = factor.first;
+        int e = factor.second;
+        int termSum = 0;
+        for (int i = 0; i <= e; i++)
         {
-            int e = 0;
-            do
-            {
-                e++;
-                num /= i;
-            } while (num % i == 0);
-            total *= e + 1;
+            termSum += pow(p, i);
         }
+        sum *= termSum;
     }
-    if (num > 1)
-    {
-        total *= 2;
-    }
-    return total;
+    return sum;
 }
 
-void solve()
+int divisor_count(int n)
 {
-    int n;
-    cin >> n;
-    vector<int> answer;
-    for (int i = 2; i * i <= n; i++)
+    vector<pair<int, int>> factors = primeFactorization(n);
+    int count = 1;
+    for (auto &factor : factors)
     {
-        if (n % i == 0)
-        {
-            answer.push_back(i);
-            if (n / i != i)
-            {
-                answer.push_back(n / i);
-            }
-        }
+        int e = factor.second;
+        count *= (e + 1);
     }
+    return count;
+}
 
-    sort(answer.begin(), answer.end());
-    cout << answer[0] << " " << answer[answer.size() - 1] << " " << answer.size() << " " << answer.size() << " ";
-    int x = d(n);
-    cout << x << " ";
-    int y = sigma(n);
-    cout << y << "\n";
+void solve(int n)
+{
+    vector<pair<int, int>> factors = primeFactorization(n);
+    sort(factors.begin(), factors.end());
+    // Least Prime Factor
+    cout << factors[0].first << " ";
+    // Greatest Prime Factor
+    cout << factors[factors.size() - 1].first << " ";
+    // Distinct Prime Factors
+    cout << factors.size() << " ";
+    // Total Prime Factors
+    int total_prime = 0;
+    for (auto x : factors)
+    {
+        total_prime += x.second;
+    }
+    cout << total_prime << " ";
+    // Total Divisors
+    cout << divisor_count(n) << " ";
+    // Divisor Sum
+    cout << divisor_sum(n) << "\n";
 }
 
 int32_t main()
 {
-    int t;
-    cin >> t;
-    for (int i = 0; i < t; i++)
+    int n;
+    cin >> n;
+    for (int i = 0; i < n; i++)
     {
-        solve();
+        int a;
+        cin >> a;
+        solve(a);
     }
     return 0;
 }
