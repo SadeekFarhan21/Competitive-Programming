@@ -2,6 +2,26 @@
 
 Competitive-programming solutions and a reproducible macOS development workspace using GCC, C++23, clangd, clang-format, Boost, CPH-NG, and VSCodium.
 
+## Repository layout
+
+Solutions are grouped by the judge they were submitted to:
+
+| Folder | Judge |
+| --- | --- |
+| `Codeforces/` | Codeforces (numbered subfolders are contest IDs, including Gym) |
+| `CodeChef/` | CodeChef |
+| `AtCoder/` | AtCoder |
+| `CSES/` | CSES Problem Set |
+| `Kattis/` | Open Kattis |
+| `USACO/` | USACO |
+| `UVa/` | UVa Online Judge |
+| `SPOJ/`, `LightOJ/`, `POJ/`, `Toph/`, `Aizu/`, `Beecrowd/`, `HackerRank/`, `Library-Checker/`, `Meta-Hacker-Cup/` | Other judges |
+| `LeetCode/`, `GeeksForGeeks/` | Interview-style practice |
+| `VJudge/` | Virtual Judge contest problems |
+| `Unsorted/` | Solutions whose source judge could not be determined |
+
+CPH test cases live in each folder's `.cph/` directory.
+
 ## Fresh Mac setup
 
 The bootstrap installs the required tools, clones this repository when necessary, configures the workspace for the current Homebrew/GCC paths, authenticates GitHub securely, runs a real compiler test, and opens the workspace.
