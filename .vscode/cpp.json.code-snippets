@@ -16,7 +16,7 @@
 	// 	"description": "Log output to console"
 	// }
 	"cpp": {
-		"prefix": "#include",
+		"prefix": "pbds",
 		"body": [
 			"#include <bits/stdc++.h>",
 			"#include <ext/pb_ds/assoc_container.hpp>",
@@ -26,6 +26,21 @@
 			"using namespace __gnu_pbds;",
 			"#define int long long",
 			"#define double long double",
+			"",
+			"int32_t main(){",
+			"    ios::sync_with_stdio(false);",
+			"    cin.tie(0);",
+			"    cout.tie(0);",
+			"    $0",
+			"}"
+		],
+		"description": ""
+	},
+	"include": {
+		"prefix": "#include",
+		"body": [
+			"#include <bits/stdc++.h>",
+			"using namespace std;",
 			"",
 			"int32_t main(){",
 			"    ios::sync_with_stdio(false);",
