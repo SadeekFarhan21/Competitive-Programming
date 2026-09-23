@@ -90,7 +90,7 @@
                     "ignoreFailures": true
                 }
             ],
-            "preLaunchTask": "C/C++: g++-16 build active file"
+            "preLaunchTask": "C++: g++-16 build active file"
         }
     ]
 }
