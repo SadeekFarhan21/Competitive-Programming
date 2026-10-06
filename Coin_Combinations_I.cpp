@@ -1,5 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
+#define int long long
+int MOD = 1e9 + 7;
 
 int32_t main() {
     ios::sync_with_stdio(false);
@@ -11,13 +13,16 @@ int32_t main() {
     vector<int> dp(x + 1, 0);
     for (int i = 0; i < n; i++) {
         cin >> coins[i];
-        dp[coins[i]] = 1;
     }
-
-    for (int i = 0; i <= x; i++) {
+    dp[0] = 1;
+    for (int i = 1; i <= x; i++) {
         for (int c : coins) {
-            if (i - c >= 0)
+            if (i - c >= 0) {
                 dp[i] += dp[i - c];
+                if (dp[i] >= MOD) {
+                    dp[i] -= MOD;
+                }
+            }
         }
     }
     cout << dp[x] << '\n';
