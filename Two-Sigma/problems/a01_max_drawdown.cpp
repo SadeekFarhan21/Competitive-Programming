@@ -17,19 +17,9 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-long long maxDrawdown(const vector<int> &prices) {
+long long maxDrawdown(const vector<int>& prices) {
     // your code here
-    if (prices.size() <= 1) {
-        return 0;
-    }
-    int max_profit = INT_MIN;
-    int max_price = prices[0];
-
-    for (int i = 1; i < prices.size(); i++) {
-        max_price = max(max_price, prices[i]);
-        max_profit = max(max_profit, max_price - prices[i]);
-    }
-    return max_profit;
+    return 0;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -43,7 +33,7 @@ int main() {
         int n;
         cin >> n;
         vector<int> prices(n);
-        for (int &x : prices) {
+        for (int& x : prices) {
             cin >> x;
         }
         cout << maxDrawdown(prices) << "\n";

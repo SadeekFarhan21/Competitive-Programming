@@ -18,14 +18,9 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-vector<long long> windowDrawdown(const vector<int> &prices, int k) {
-    int answer = INT_MIN;
-    int max_price = prices[0];
-    for (int i = 1; i < prices.size(); i++) {
-        max_price = max(prices[i], max_price);
-        answer = max(answer, max_price - price[i]);
-    }
-    return answer;
+vector<long long> windowDrawdown(const vector<int>& prices, int k) {
+    // your code here
+    return {};
 }
 
 // ===== I/O driver (do not edit) =====
@@ -39,7 +34,7 @@ int main() {
         int n, k;
         cin >> n >> k;
         vector<int> prices(n);
-        for (int &x : prices) {
+        for (int& x : prices) {
             cin >> x;
         }
         vector<long long> res = windowDrawdown(prices, k);

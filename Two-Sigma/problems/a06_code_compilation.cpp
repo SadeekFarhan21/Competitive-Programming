@@ -28,7 +28,7 @@
 using namespace std;
 
 vector<string> buildSchedule(const map<string, int>& time, const map<string, set<string>>& deps) {
-    // your code hero 
+    // your code here
     return {};
 }
 

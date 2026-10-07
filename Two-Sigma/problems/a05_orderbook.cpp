@@ -14,58 +14,10 @@
 // Constraints: 0 <= n <= 1e5, sum of n <= 2e5, 1 <= price, amount <= 1e9.
 #include <bits/stdc++.h>
 using namespace std;
-const int MOD = 1e9 + 7;
 
-int getNumberOfBacklogOrders(const vector<vector<int>> &orders) {
+int getNumberOfBacklogOrders(const vector<vector<int>>& orders) {
     // your code here
-    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> sell;
-    priority_queue<pair<int, int>> buy;
-    for (auto &o : orders) {
-        int price = o[0];
-        int amount = o[1];
-        int type = o[2];
-        if (type == 1) { // 0 -> buy so that means that that
-            while (amount > 0 && !buy.empty() && buy.top().first >= price) {
-                auto [p, a] = buy.top();
-                buy.pop();
-                int take = min(a, amount);
-                amount -= take;
-                if (a > take) {
-                    buy.push({p, a - take});
-                }
-            }
-            if (amount > 0) {
-                sell.push({price, amount});
-            }
-        } else {
-            while (amount > 0 && !sell.empty() && sell.top().first <= price) {
-                auto [p, a] = sell.top();
-                sell.pop();
-                int take = min(a, amount);
-                amount -= take;
-                if (a > take) {
-                    sell.push({p, a - take});
-                }
-            }
-            if (amount > 0) {
-                buy.push({price, amount});
-            }
-        }
-    }
-    long long total = 0;
-
-    while (!sell.empty()) {
-        total = (total + sell.top().second) % MOD;
-        sell.pop();
-    }
-
-    while (!buy.empty()) {
-        total %= MOD;
-        total += (buy.top().second % MOD);
-        total %= MOD;
-        buy.pop();
-    }
-    return total;
+    return 0;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -79,7 +31,7 @@ int main() {
         int n;
         cin >> n;
         vector<vector<int>> orders(n, vector<int>(3));
-        for (auto &o : orders) {
+        for (auto& o : orders) {
             cin >> o[0] >> o[1] >> o[2];
         }
         cout << getNumberOfBacklogOrders(orders) << "\n";
