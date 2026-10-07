@@ -1,0 +1,230 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A11. Merge Stream}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a11\_merge\_stream.cpp}}
+
+\begin{problem*}
+You receive N streams. Each stream is sorted by timestamp, and its data values are delta-encoded: each element's data is the difference from the previous element's absolute value in the same stream. getNextElement() returns the next element in global timestamp order, with its data delta-encoded against the previous OUTPUT element. Streams can be large and must not be modified.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Stream i in a later mergeStreams() call continues stream i from earlier calls: its first delta is relative to that stream's last absolute value (0 if the stream has never been seen).
+  \item Output is in global timestamp order. Equal timestamps: lower stream index first, then original order within the stream.
+  \item Output data = absolute value - previous OUTPUT absolute value (0 initially, persists across calls).
+  \item Elements not yet returned stay queued when mergeStreams() is called again.
+  \item Within a stream, timestamps never decrease (also across calls).
+  \item getNextElement() returns nullopt when nothing is queued.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+up to 4000 streams, up to 1e6 elements in total; absolute values fit in int32.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+Q, then Q commands:
+MERGE k          followed by k lines, line i = stream i:
+                 m d1 t1 d2 t2 ... dm tm   (delta data, timestamp pairs)
+NEXT
+DRAIN c          calls getNextElement() up to c times (stops at nullopt)
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+per NEXT: "data timestamp", or "NONE" when nothing is queued.
+per DRAIN: "<elements returned> <checksum of the returned (data, timestamp) sequence>".
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Merge N timestamp-sorted, delta-encoded streams (fed in batches) into one stream in global timestamp order, re-delta-encoded against the previous output.
+
+\begin{keyidea}
+Decode every element to its absolute value as it arrives and queue it per stream. A min-heap holds only each stream's head \code{(\allowbreak{}timestamp,\allowbreak{} stream index)}, so the smallest head pops first, ties go to the lower index, and order within a stream is automatic.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item State:
+\begin{itemize}
+  \item \code{lastValueInStream[\allowbreak{}i]}: the running absolute value per stream.
+  \item \code{lastValueReturned}: the absolute value of the last element output.
+  \item \code{queuedPerStream[\allowbreak{}i]}: a \code{deque<\allowbreak{}Decoded\{timestamp,\allowbreak{} value\}>\allowbreak{}}.
+  \item \code{heads}: a min-heap of \code{StreamHead\{timestamp,\allowbreak{} streamIndex\}}.
+\end{itemize}
+  \item \code{mergeStreams}: resize if this call has more streams, so new streams start at 0. For each stream, note \code{wasEmpty}, then for each element do \code{lastValueInStream[\allowbreak{}i] +=\allowbreak{} data} and push \code{\{timestamp,\allowbreak{} value\}}.
+  \item If the queue was empty before this call, \code{pushHeadIfAny(\allowbreak{}i)}. If it wasn't empty, its head is already in \code{heads}.
+  \item \code{getNextElement}: empty \code{heads} $\rightarrow$ \code{nullopt}. Otherwise pop the head, take that stream's front \code{Decoded}, pop it, and \code{pushHeadIfAny(\allowbreak{}stream)} so its next element becomes the head.
+  \item Return \code{\{value -\allowbreak{} lastValueReturned,\allowbreak{} timestamp\}} (subtract in int64, cast to int32), then set \code{lastValueReturned =\allowbreak{} value}.
+  \item Comparator \code{PopsLater}: \code{a} pops after \code{b} if it has a later timestamp, or the same timestamp and a higher stream index. \code{priority\_\allowbreak{}queue} puts the "largest" on top, so the comparator is written backwards.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+stream 0 = \code{[\allowbreak{}(\allowbreak{}5,\allowbreak{}t1),\allowbreak{} (\allowbreak{}3,\allowbreak{}t4)]}, stream 1 = \code{[\allowbreak{}(\allowbreak{}10,\allowbreak{}t2),\allowbreak{} (\allowbreak{}-\allowbreak{}4,\allowbreak{}t3)]} (data, timestamp)
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Step} & \textbf{What happens} & \textbf{State / output} \\
+\hline
+decode s0 & 5, then 5+3 = 8 & \code{queuedPerStream[\allowbreak{}0] =\allowbreak{} [\allowbreak{}\{1,\allowbreak{}5\},\allowbreak{} \{4,\allowbreak{}8\}]}, \code{heads} gets \code{\{1,\allowbreak{} s0\}} \\
+decode s1 & 10, then 10$-$4 = 6 & \code{queuedPerStream[\allowbreak{}1] =\allowbreak{} [\allowbreak{}\{2,\allowbreak{}10\},\allowbreak{} \{3,\allowbreak{}6\}]}, \code{heads} gets \code{\{2,\allowbreak{} s1\}} \\
+next() & pop \code{(\allowbreak{}1,\allowbreak{}0)} $\rightarrow$ 5, push \code{(\allowbreak{}4,\allowbreak{}0)} & \code{5$-$0 =\allowbreak{} 5 @1} \\
+next() & pop \code{(\allowbreak{}2,\allowbreak{}1)} $\rightarrow$ 10, push \code{(\allowbreak{}3,\allowbreak{}1)} & \code{10$-$5 =\allowbreak{} 5 @2} \\
+next() & pop \code{(\allowbreak{}3,\allowbreak{}1)} $\rightarrow$ 6, s1 now empty & \code{6$-$10 =\allowbreak{} $-$4 @3} \\
+next() & pop \code{(\allowbreak{}4,\allowbreak{}0)} $\rightarrow$ 8 & \code{8$-$6 =\allowbreak{} 2 @4} \\
+next() & heap empty & \code{nullopt} \\
+\hline
+\end{tabularx}
+\end{center}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(log N) per element in and out. Memory O(elements not yet returned).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item \code{lastValueInStream} and \code{lastValueReturned} persist across calls. Never reset them.
+  \item Unreturned elements stay queued when \code{mergeStreams} is called again.
+  \item A later call can have more streams. Resize, and start new streams from 0.
+  \item Equal timestamps: the lower stream index first, then the original order within the stream. Pushing only heads gives you both for free.
+  \item Without the \code{wasEmpty} check, a stream's head goes into the heap twice.
+  \item The comparator direction: \code{priority\_\allowbreak{}queue} is a max-heap, so return true when \code{a} should pop LATER. Subtract in int64 before casting to int32.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why not push every element into the heap?* It costs O(log total) instead of O(log N), and ties within a stream would need a sequence number.
+  \item *Why copy into deques?* The caller's vectors may not outlive the call, and you must not modify them.
+  \item *Memory bound?* Only unreturned elements are stored. Streaming consumers keep it small.
+  \item *Many streams, few elements each?* The heap is still at most N, and empty streams cost nothing.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a11\_merge\_stream.cpp}):
+\begin{cppsolution}
+// Reference solution for A11. Spoilers.
+//
+// Four ideas:
+//   1. Decode each stream to absolute values as it arrives (running sum per stream,
+//      kept across calls). Copy into a queue: the caller's vectors may die after the call.
+//   2. The heap holds only each stream's HEAD: (head timestamp, stream index).
+//      -> within-stream order is automatic, equal timestamps pop the lower index first,
+//         and the heap never holds more than N entries.
+//   3. Push a stream's head only when its queue goes empty -> non-empty;
+//      otherwise its head is already in the heap (a duplicate would be popped twice).
+//   4. Output delta = absolute value - previous RETURNED value (starts at 0, kept across calls).
+//
+// 64-bit everywhere inside: timestamps are int64, and the difference of two int32
+// values can exceed int32, so subtract in int64 and cast only at the end.
+//
+// Cost: O(log N) per element in and out; memory O(elements not yet returned).
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Element {
+    int32_t data;     // delta-encoded
+    int64_t timestamp;
+};
+
+class StreamsMerger {
+public:
+    void mergeStreams(const vector<vector<Element>>& streams) {
+        // a later call may bring more streams than we've seen; new ones start from 0
+        if (streams.size() > queuedPerStream.size()) {
+            lastValueInStream.resize(streams.size(), 0);
+            queuedPerStream.resize(streams.size());
+        }
+        for (int i = 0; i < (int)streams.size(); i++) {
+            bool wasEmpty = queuedPerStream[i].empty();
+            for (const Element& e : streams[i]) {
+                lastValueInStream[i] += e.data;  // idea 1: delta -> absolute value
+                queuedPerStream[i].push_back({e.timestamp, lastValueInStream[i]});
+            }
+            if (wasEmpty) {
+                pushHeadIfAny(i);  // idea 3: if it wasn't empty, its head is already in `heads`
+            }
+        }
+    }
+
+    optional<Element> getNextElement() {
+        if (heads.empty()) {
+            return nullopt;
+        }
+        StreamHead head = heads.top();  // earliest timestamp, lowest stream index on ties
+        heads.pop();
+
+        deque<Decoded>& queue = queuedPerStream[head.streamIndex];
+        Decoded next = queue.front();
+        queue.pop_front();
+        pushHeadIfAny(head.streamIndex);  // that stream's next element becomes its head
+
+        Element out{(int32_t)(next.value - lastValueReturned), next.timestamp};  // idea 4
+        lastValueReturned = next.value;
+        return out;
+    }
+
+private:
+    struct Decoded {
+        int64_t timestamp;
+        int64_t value;  // absolute value, not a delta
+    };
+
+    struct StreamHead {
+        int64_t timestamp;
+        int streamIndex;
+    };
+
+    // priority_queue pops the "largest", so "a is worse than b" means a pops later:
+    // later timestamp, or same timestamp and higher stream index.
+    struct PopsLater {
+        bool operator()(const StreamHead& a, const StreamHead& b) const {
+            if (a.timestamp != b.timestamp) return a.timestamp > b.timestamp;
+            return a.streamIndex > b.streamIndex;
+        }
+    };
+
+    vector<int64_t> lastValueInStream;         // last absolute value decoded, per stream
+    int64_t lastValueReturned = 0;             // absolute value of the last element we returned
+    vector<deque<Decoded>> queuedPerStream;    // decoded, not yet returned, per stream
+    priority_queue<StreamHead, vector<StreamHead>, PopsLater> heads;  // idea 2: one entry per non-empty stream
+
+    void pushHeadIfAny(int i) {
+        if (!queuedPerStream[i].empty()) {
+            heads.push({queuedPerStream[i].front().timestamp, i});
+        }
+    }
+};
+\end{cppsolution}
+
+\end{document}

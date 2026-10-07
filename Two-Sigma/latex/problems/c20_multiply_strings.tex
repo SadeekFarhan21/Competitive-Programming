@@ -1,0 +1,152 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C20. Multiply Strings}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c20\_multiply\_strings.cpp}}
+
+\begin{problem*}
+Multiply two arbitrarily large integers given as strings and return the product as a string. Do not use any big-number library.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Inputs match -?[0-9]+ and may have leading zeros ("007", "-000").
+  \item Output has no leading zeros and is never "-0".
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T lines, each: a b
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with a * b.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+each number has up to 5000 digits.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Multiply two big signed integers given as strings, with no big-number library.
+
+\begin{keyidea}
+Do grade-school multiplication into an array of \code{n + m} digits. \code{a[\allowbreak{}i] $\times$ b[\allowbreak{}j]} belongs at position \code{i + j + 1}, and its carry goes to \code{i + j}. Handle the sign separately and strip leading zeros at the end.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item If a string starts with \code{-\allowbreak{}}, flip \code{negative} and drop the \code{-\allowbreak{}}. Do this for both.
+  \item \code{digits} has size \code{n + m}, all zeros.
+  \item For i from right to left, for j from right to left: \code{sum =\allowbreak{} digits[\allowbreak{}i+j+1] + a[\allowbreak{}i]$\cdot$b[\allowbreak{}j]}; \code{digits[\allowbreak{}i+j+1] =\allowbreak{} sum \% 10}; \code{digits[\allowbreak{}i+j] +=\allowbreak{} sum / 10}.
+  \item Skip leading zeros. If nothing is left, return \code{"0"}. Otherwise add \code{-\allowbreak{}} if negative.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{$-$123 $\times$ 456} $\rightarrow$ negative = true, multiply \code{123 $\times$ 456}:
+
+\begin{itemize}
+  \item 3 $\times$ 6 = 18 $\rightarrow$ position 5 = 8, carry 1 to position 4; \ldots{} continue for all 9 digit pairs.
+  \item digits end as \code{[\allowbreak{}0,\allowbreak{} 5,\allowbreak{} 6,\allowbreak{} 0,\allowbreak{} 8,\allowbreak{} 8]} $\rightarrow$ strip the leading 0 $\rightarrow$ \code{56088}.
+  \item Answer **\code{$-$56088}**.
+\end{itemize}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n $\cdot$ m) time, O(n + m) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Leading zeros in the input (\code{"007"}, \code{"$-$000"}) are handled by the final strip.
+  \item A zero result must be \code{"0"}, never \code{"$-$0"}: return before adding the sign.
+  \item \code{digits[\allowbreak{}i+j]} can briefly hold more than 9; it's normalised when position i + j is processed later (or it's the top digit, which can't exceed 9).
+  \item Inputs of up to 5000 digits $\rightarrow$ 25M digit products, fine.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Faster?* Karatsuba runs in O(n\^{}1.585); FFT/NTT multiplication runs in O(n log n).
+  \item *Why n + m digits?* The product of an n-digit and an m-digit number has at most n + m digits.
+  \item *Addition or subtraction?* The same right-to-left carry idea; subtraction needs borrows and a comparison to pick the sign.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c20\_multiply\_strings.cpp}):
+\begin{cppsolution}
+// Reference solution for C20 (Multiply Strings). Spoilers.
+//
+// Key ideas:
+//   1. Strip the signs first and remember whether the result is negative (signs differ).
+//   2. Grade-school multiplication: digit a[i] times digit b[j] lands in position i + j + 1
+//      of an (n + m)-digit result; the carry goes to position i + j.
+//   3. Strip leading zeros. If nothing is left the answer is "0" (never "-0").
+//
+// Complexity: O(n * m) time, O(n + m) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+string multiplyStrings(string a, string b) {
+    bool negative = false;
+    if (a[0] == '-') {
+        negative = !negative;
+        a = a.substr(1);
+    }
+    if (b[0] == '-') {
+        negative = !negative;
+        b = b.substr(1);
+    }
+
+    int n = a.size(), m = b.size();
+    vector<int> digits(n + m, 0);  // digits[0] is the most significant
+
+    // walk from the least significant digits so carries move left
+    for (int i = n - 1; i >= 0; i--) {
+        for (int j = m - 1; j >= 0; j--) {
+            int sum = digits[i + j + 1] + (a[i] - '0') * (b[j] - '0');
+            digits[i + j + 1] = sum % 10;
+            digits[i + j] += sum / 10;  // may temporarily exceed 9; fixed when i + j is processed
+        }
+    }
+
+    string result;
+    for (int d : digits) {
+        if (result.empty() && d == 0) continue;  // skip leading zeros
+        result += char('0' + d);
+    }
+    if (result.empty()) {
+        return "0";  // product is zero: no sign
+    }
+    return negative ? "-" + result : result;
+}
+\end{cppsolution}
+
+\end{document}

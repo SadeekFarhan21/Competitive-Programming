@@ -1,0 +1,172 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C28. Vacuum Cleaner}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c28\_vacuum\_cleaner.cpp}}
+
+\begin{problem*}
+\begin{lstlisting}[style=plain]
+A robot starts at an unknown position in a room of unknown size
+('X' wall, '.' dirt, 'C' clean). You can only use the Robot API
+(see vacuum_robot.h):
+  bool moveLeft(), moveRight(), moveUp(), moveDown()  -- true if the robot moved
+  void clean()                                        -- cleans the current cell
+Write cleanHouse() so that every dirty cell reachable from the start is cleaned.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Moves are absolute (no facing direction): up = row-1, right = col+1.
+  \item Leaving the room is like hitting a wall (the move returns false).
+  \item Every reachable '.' must end as 'C'.
+  \item Successful moves must not exceed 4 * (number of reachable cells).
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T rooms, each: "R C r c" (size and 0-indexed start), then R rows.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one verdict per room, produced by the mock robot:
+OK, DIRTY k (k reachable dirty cells left), OVER BUDGET, or LOOP
+(far too many robot calls). Every expected answer is OK.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 <= R, C <= 120; the start is not a wall.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Using only move up/down/left/right (returns false at a wall) and \code{clean(\allowbreak{})}, clean every cell reachable from an unknown start in an unknown room.
+
+\begin{keyidea}
+Backtracking DFS in invented coordinates: start is (0,0). Clean, try each direction, recurse on success, then move back the opposite way. Remember visited cells and walls.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{explore(\allowbreak{}row,\allowbreak{} col)}: mark known, \code{clean(\allowbreak{})}.
+  \item For d in up, right, down, left: skip the neighbour if it's known.
+  \item If \code{move(\allowbreak{}d)} succeeds: \code{explore(\allowbreak{}neighbour)}, then \code{move(\allowbreak{}(\allowbreak{}d + 2) \% 4)} to come back.
+  \item If it fails: mark the neighbour known (a wall) so you never bump it again.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+room \code{X.\allowbreak{}.\allowbreak{}} / \code{.\allowbreak{}X.\allowbreak{}} with the start at row 0, col 1 $\rightarrow$ (0,0) in our coordinates.
+
+\begin{itemize}
+  \item Clean (0,0). Up: wall. Right: move to (0,1), clean; its up and right are walls; down: move to (1,1), clean, dead end, move up; left = (0,0) is known; move left back.
+  \item Down from (0,0): wall. Left: wall.
+  \item The cell at row 1, col 0 is not reachable (walled off), so it's correctly left alone. Result: OK.
+\end{itemize}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(R$\cdot$C) robot calls and time (times log for the set), O(R$\cdot$C) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Forgetting to move back after the recursive call: the robot is then somewhere other than where your coordinates say.
+  \item Not recording walls: you bump them again (more calls, but not more moves).
+  \item Budget: successful moves $\le$ 4 $\times$ reachable cells. DFS uses 2 per tree edge, which is fine.
+  \item Leaving the room behaves like hitting a wall.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why invent coordinates?* The robot never tells you where it is; only relative positions matter.
+  \item *What if the robot had a facing direction with turnLeft/turnRight?* Track the heading and rotate before each move; going back = turn 180$^\circ$, move, turn 180$^\circ$.
+  \item *Recursion depth?* Up to the number of cells (14,400 here), which is fine; for huge rooms use an explicit stack of (cell, next direction).
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c28\_vacuum\_cleaner.cpp}):
+\begin{cppsolution}
+// Reference solution for C28 (Vacuum Cleaner / "robot room cleaner"). Spoilers.
+//
+// Key ideas:
+//   1. We don't know where we are, so invent coordinates: the start is (0, 0).
+//   2. DFS: clean the current cell, then try each of the 4 directions. If the move
+//      succeeds, recurse there, then BACKTRACK by moving the opposite way so the robot
+//      is physically back where this call expects it.
+//   3. Remember every cell we have visited AND every wall we have bumped into, so we
+//      never step or bump twice. Each tree edge costs 2 moves (there and back), which
+//      keeps us well under the 4 * cells budget.
+//
+// Complexity: O(cells) robot calls and time (times log for the set), O(cells) space.
+#include <bits/stdc++.h>
+#include "../vacuum_robot.h"
+using namespace std;
+
+class Solution {
+    Robot& robot;
+    set<pair<int, int>> known;  // visited cells and walls, in our invented coordinates
+
+    // Direction d: 0 = up, 1 = right, 2 = down, 3 = left. Opposite of d is (d + 2) % 4.
+    static constexpr int dRow[4] = {-1, 0, 1, 0};
+    static constexpr int dCol[4] = {0, 1, 0, -1};
+
+    bool move(int d) {
+        switch (d) {
+            case 0: return robot.moveUp();
+            case 1: return robot.moveRight();
+            case 2: return robot.moveDown();
+            default: return robot.moveLeft();
+        }
+    }
+
+    void explore(int row, int col) {
+        known.insert({row, col});
+        robot.clean();
+        for (int d = 0; d < 4; d++) {
+            int nextRow = row + dRow[d], nextCol = col + dCol[d];
+            if (known.count({nextRow, nextCol})) continue;
+            if (move(d)) {
+                explore(nextRow, nextCol);
+                move((d + 2) % 4);  // come back so we're at (row, col) again
+            } else {
+                known.insert({nextRow, nextCol});  // wall: never try it again
+            }
+        }
+    }
+
+public:
+    Solution(Robot& r) : robot(r) {}
+
+    void cleanHouse() {
+        explore(0, 0);
+    }
+};
+\end{cppsolution}
+
+\end{document}

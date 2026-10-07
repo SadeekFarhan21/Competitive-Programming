@@ -1,0 +1,145 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C18. Circular Subarray (max sum)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$ \quad$\cdot$\quad practice file \texttt{problems/c18\_circular\_subarray.cpp}}
+
+\begin{problem*}
+Given a non-empty circular array of integers, return the maximum sum of a non-empty contiguous subarray that may wrap around. Each element can be used at most once.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then n integers.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the answer.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 <= n <= 3e5, sum of n <= 3e5, each value fits in long long.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Largest sum of a non-empty contiguous subarray in a circular array (it may wrap around the end).
+
+\begin{keyidea}
+The best subarray either doesn't wrap (normal Kadane max) or wraps. A wrapping subarray is the whole array minus a middle piece, so make the removed piece as small as possible: \code{total $-$ (\allowbreak{}Kadane min)}. If every number is negative, the wrap case would be empty, so return the Kadane max.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item One pass: keep \code{total}, a running Kadane max (\code{maxEndingHere}, \code{bestMax}) and a running Kadane min (\code{minEndingHere}, \code{bestMin}).
+  \item Each step: \code{maxEndingHere =\allowbreak{} max(\allowbreak{}maxEndingHere + x,\allowbreak{} x)} (extend or restart), same with \code{min} for the minimum.
+  \item If \code{bestMax <\allowbreak{} 0}, everything is negative $\rightarrow$ return \code{bestMax}.
+  \item Otherwise return \code{max(\allowbreak{}bestMax,\allowbreak{} total $-$ bestMin)}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{[\allowbreak{}5,\allowbreak{} $-$3,\allowbreak{} 5]}
+
+\begin{center}\scriptsize\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{x} & \textbf{total} & \textbf{maxEndingHere} & \textbf{bestMax} & \textbf{minEndingHere} & \textbf{bestMin} \\
+\hline
+5 & 5 & 5 & 5 & 5 & 5 \\
+$-$3 & 2 & 2 & 5 & $-$3 & $-$3 \\
+5 & 7 & 7 & 7 & 2 & $-$3 \\
+\hline
+\end{tabularx}
+\end{center}
+No wrap: 7. Wrap: \code{7 $-$ (\allowbreak{}$-$3) =\allowbreak{} 10} (the subarray \code{5,\allowbreak{} 5} going around the end). Answer \textbf{10}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n) time, O(1) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item All negative (\code{[\allowbreak{}$-$3,\allowbreak{} $-$2,\allowbreak{} $-$3]} $\rightarrow$ $-$2): without the special case you'd return \code{total $-$ total =\allowbreak{} 0}, an empty subarray.
+  \item Single element, zeros.
+  \item Values near INT\_MAX: use \code{long long} for the sums.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why does total $-$ min give the best wrap?* The wrapped subarray's complement is one contiguous middle block; minimising that block maximises what's left.
+  \item *Can you return the indices?* Track where the current run started whenever you restart, for both the max and the min run.
+  \item *Without the "use each element once" rule?* Then it's not well defined (you could loop forever), so the rule is what makes the complement trick valid.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c18\_circular\_subarray.cpp}):
+\begin{cppsolution}
+// Reference solution for C18 (Circular Subarray). Spoilers.
+//
+// Key ideas:
+//   1. A best circular subarray either does NOT wrap (plain Kadane max) or it DOES wrap.
+//   2. A wrapping subarray = whole array minus one contiguous middle piece. To make it as
+//      big as possible, remove the most negative middle piece: total - (Kadane min).
+//   3. If every number is negative, "total - min" would remove everything (empty subarray,
+//      not allowed), so the answer is just the plain Kadane max (the largest element).
+//
+// Complexity: O(n) time, O(1) extra space.
+#include <bits/stdc++.h>
+using namespace std;
+
+long long maxCircularSubarray(const vector<int>& nums) {
+    long long total = 0;
+
+    long long maxEndingHere = 0, bestMax = LLONG_MIN;  // Kadane for the largest sum
+    long long minEndingHere = 0, bestMin = LLONG_MAX;  // Kadane for the smallest sum
+
+    for (int x : nums) {
+        total += x;
+
+        // either extend the previous run or start fresh at x
+        maxEndingHere = max(maxEndingHere + x, (long long)x);
+        bestMax = max(bestMax, maxEndingHere);
+
+        minEndingHere = min(minEndingHere + x, (long long)x);
+        bestMin = min(bestMin, minEndingHere);
+    }
+
+    // all negative: the wrap case would be empty, so only the normal case is valid
+    if (bestMax < 0) {
+        return bestMax;
+    }
+    long long bestWrapping = total - bestMin;
+    return max(bestMax, bestWrapping);
+}
+\end{cppsolution}
+
+\end{document}

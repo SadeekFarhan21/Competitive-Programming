@@ -1,0 +1,209 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A06. Code Compilation (parallel build schedule as time slices)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a06\_code\_compilation.cpp}}
+
+\begin{problem*}
+time[name] is how long a codebase takes to compile; deps[name] is the set of codebases that must finish before it can start. Parallelism is unlimited, and the scheduler always runs every codebase whose dependencies are done. Return the build as a sequence of time slices "<duration>,<codebase1>,<codebase2>,...": during each slice exactly the listed codebases are compiling. A codebase that starts keeps building until it is done, so it can span several slices.
+
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+time = {A:1, B:3, C:2, D:2, E:4}, deps = {B:{A}, C:{A}, D:{B,C}, E:{A,C}}
+-> ["1,A", "2,B,C", "1,B,E", "2,D,E", "1,E"]   (everything is done at t = 7)
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item A codebase starts at the latest finish among its dependencies (0 with none).
+  \item A new slice begins whenever some codebase starts or finishes.
+  \item The order of names inside a slice doesn't matter (the checker sorts them).
+  \item Every codebase, including every dependency, is a key in `time`. Empty input -> \{\}.
+  \item If the dependencies contain a cycle (including a self-dependency), return \{\}.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each:
+n, then n lines "name time",
+m, then m lines "name k dep_1 ... dep_k" (the dependencies of name).
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+for each test case, "Case #i:" and then one line per slice, or the single
+line "CYCLE" if buildSchedule returns {} for a non-empty input.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+up to 1000 codebases and 5000 dependency edges per test case,
+1 <= time <= 1e4, names are letters and digits.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Given compile times and dependencies, with unlimited parallel workers, output the build as time slices \code{"<\allowbreak{}duration>\allowbreak{},\allowbreak{}<\allowbreak{}names running>\allowbreak{}"}.
+
+\begin{keyidea}
+A topological sort (Kahn) gives each codebase's start = latest finish of its dependencies. Then sweep the start/finish times: between two consecutive event times the running set is fixed, so each gap is one slice.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Count unfinished dependencies (\code{waitingOn}) and build \code{dependents[\allowbreak{}d]}.
+  \item Queue every codebase with 0 dependencies. Pop u: \code{finish =\allowbreak{} start[\allowbreak{}u] + time[\allowbreak{}u]}; for each dependent v, \code{start[\allowbreak{}v] =\allowbreak{} max(\allowbreak{}start[\allowbreak{}v],\allowbreak{} finish)} and decrement its count; if it hits 0, queue it.
+  \item If fewer than n were processed $\rightarrow$ cycle $\rightarrow$ return \code{\{\}}.
+  \item Collect event times (every start and finish). Walk them in order: remove whoever finishes now, add whoever starts now.
+  \item If something is running, emit \code{(\allowbreak{}nextTime -\allowbreak{} now)} plus the running names.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+times A1 B3 C2 D2 E4, deps B$\leftarrow$A, C$\leftarrow$A, D$\leftarrow$B,C, E$\leftarrow$A,C
+
+\begin{itemize}
+  \item Starts: A0, B1, C1, E3 (after C ends at 3), D4 (after B ends at 4). Finishes: A1, B4, C3, E7, D6.
+  \item Event times: 0,1,3,4,6,7.
+\end{itemize}
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Gap} & \textbf{Running} & \textbf{Slice} \\
+\hline
+0--1 & A & \code{1,\allowbreak{}A} \\
+1--3 & B, C & \code{2,\allowbreak{}B,\allowbreak{}C} \\
+3--4 & B, E & \code{1,\allowbreak{}B,\allowbreak{}E} \\
+4--6 & D, E & \code{2,\allowbreak{}D,\allowbreak{}E} \\
+6--7 & E & \code{1,\allowbreak{}E} \\
+\hline
+\end{tabularx}
+\end{center}
+\end{example*}
+
+\noindent\textbf{Complexity.} O((n + m) log n) time with ordered maps, O(n + m) space plus output.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Cycle (including self-dependency) $\rightarrow$ \code{\{\}}.
+  \item Empty input $\rightarrow$ \code{\{\}} (no slices).
+  \item Wait for the SLOWEST dependency (max of finishes), not the first.
+  \item At an event time, one codebase can finish exactly as another starts; both changes happen before you emit the next slice.
+  \item A key in \code{deps} may map to an empty set.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Total build time?* The max finish time (critical path length).
+  \item *Limited to k workers?* It becomes a scheduling problem (NP-hard in general); simulate with a ready queue plus a min-heap of running finish times, using a priority rule such as longest remaining path first.
+  \item *Why Kahn instead of DFS?* It detects cycles for free (processed < n) and naturally relaxes start times in dependency order.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a06\_code\_compilation.cpp}):
+\begin{cppsolution}
+// Reference solution for A06 (Code Compilation). Spoilers.
+//
+// Key ideas:
+//   1. Start times first, with Kahn's topological sort: a codebase starts at the latest
+//      finish among its dependencies. When we take u off the queue, push its finish time
+//      into each dependent v: start[v] = max(start[v], finish[u]).
+//   2. If the queue empties before every codebase was processed, there is a cycle -> {}.
+//   3. Then sweep the timeline. Every start and every finish is an "event time". Between
+//      two consecutive event times the set of running codebases does not change, so each
+//      gap is one slice: "<gap length>,<running names>".
+//
+// Complexity: O((n + m) log n) time with std::map, O(n + m) space (plus the output).
+#include <bits/stdc++.h>
+using namespace std;
+
+vector<string> buildSchedule(const map<string, int>& time, const map<string, set<string>>& deps) {
+    // --- 1) start times via Kahn's algorithm ---
+    map<string, int> waitingOn;              // number of unfinished dependencies
+    map<string, int> start;                  // earliest start time
+    map<string, vector<string>> dependents;  // d -> codebases that need d
+    for (const auto& [name, t] : time) {
+        waitingOn[name] = 0;
+        start[name] = 0;
+    }
+    for (const auto& [name, ds] : deps) {
+        for (const string& d : ds) {
+            dependents[d].push_back(name);
+            waitingOn[name]++;
+        }
+    }
+
+    queue<string> ready;
+    for (const auto& [name, count] : waitingOn) {
+        if (count == 0) ready.push(name);
+    }
+    size_t processed = 0;
+    while (!ready.empty()) {
+        string u = ready.front();
+        ready.pop();
+        processed++;
+        int finish = start[u] + time.at(u);
+        for (const string& v : dependents[u]) {
+            start[v] = max(start[v], finish);  // v can't start before u is done
+            if (--waitingOn[v] == 0) ready.push(v);
+        }
+    }
+    if (processed != time.size()) return {};  // cycle
+
+    // --- 2) sweep: event time -> who starts / who finishes then ---
+    map<int, vector<string>> startsAt, finishesAt;
+    set<int> eventTimes;
+    for (const auto& [name, s] : start) {
+        int f = s + time.at(name);
+        startsAt[s].push_back(name);
+        finishesAt[f].push_back(name);
+        eventTimes.insert(s);
+        eventTimes.insert(f);
+    }
+
+    vector<string> slices;
+    set<string> running;
+    for (auto it = eventTimes.begin(); it != eventTimes.end(); ++it) {
+        int now = *it;
+        for (const string& name : finishesAt[now]) running.erase(name);
+        for (const string& name : startsAt[now]) running.insert(name);
+
+        auto nextIt = next(it);
+        if (nextIt == eventTimes.end() || running.empty()) continue;
+        string slice = to_string(*nextIt - now);
+        for (const string& name : running) slice += "," + name;
+        slices.push_back(slice);
+    }
+    return slices;
+}
+\end{cppsolution}
+
+\end{document}

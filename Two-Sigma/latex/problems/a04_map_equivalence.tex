@@ -1,0 +1,204 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A04. Map Equivalence (matching land regions, a.k.a. Image Matching)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a04\_map\_equivalence.cpp}}
+
+\begin{problem*}
+Two same-size 0/1 grids. Count connected regions of 1s whose shape and relative position are identical in both grids.
+
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item 4-directional connectivity (up/down/left/right, not diagonal).
+  \item A region matches when the exact same set of cells is a full region in both grids (a region of A that is only part of a bigger region in B, or vice versa, does not match).
+  \item Grids may be empty or have 0 columns -> 0.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n m, then n rows of grid A, then n rows of
+grid B; each row is a string of m characters '0'/'1'.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the count.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 <= n, m <= 700, sum of n * m <= 5e5.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Two same-size 0/1 grids; count land regions that are exactly the same set of cells in both.
+
+\begin{keyidea}
+Flood-fill both grids so every land cell gets a region id. A region r of A matches if all its cells fall in one region s of B and both have the same size. Equal size means s has no extra cells outside r. Use an explicit stack, because a 700 $\times$ 700 region would overflow the recursion stack.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{labelRegions(\allowbreak{}grid)} gives each cell a region id, or $-$1 for water, using an iterative DFS that labels a cell when it is pushed.
+  \item One pass over the cells:
+\begin{itemize}
+  \item count \code{sizeB[\allowbreak{}regionB]};
+  \item for an A-land cell in region r: \code{sizeA[\allowbreak{}r]++};
+  \item record \code{partner[\allowbreak{}r] =\allowbreak{} regionB} on the first cell; if a later cell disagrees (another B region, or water = $-$1), set it to MIXED.
+\end{itemize}
+  \item Count the r with \code{partner[\allowbreak{}r] $\ge$ 0} and \code{sizeA[\allowbreak{}r] =\allowbreak{}=\allowbreak{} sizeB[\allowbreak{}partner[\allowbreak{}r]]}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+grid1 = \code{[\allowbreak{}111,\allowbreak{} 100,\allowbreak{} 100]}, grid2 = \code{[\allowbreak{}111,\allowbreak{} 100,\allowbreak{} 101]}.
+
+\begin{itemize}
+  \item A has one region r0 = \{(0,0),(0,1),(0,2),(1,0),(2,0)\}, size 5.
+  \item B has s0 = the same 5 cells, plus s1 = \{(2,2)\}.
+  \item Every cell of r0 is in s0 $\rightarrow$ partner = s0; sizes 5 = 5 $\rightarrow$ match.
+  \item Answer \textbf{1} (s1 has no partner).
+\end{itemize}
+With grid1 = \code{[\allowbreak{}111,\allowbreak{} 101,\allowbreak{} 100]}, A's region also contains (1,2), which is water in B $\rightarrow$ MIXED $\rightarrow$ answer \textbf{0}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n $\cdot$ m) time and space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item A region of A that is only part of a bigger B region does not match: the size check catches it.
+  \item A B region that is part of a bigger A region doesn't match either: that A region touches water or another region in B, so it's MIXED.
+  \item 4-directional connectivity only.
+  \item Empty grids $\rightarrow$ 0.
+  \item Recursive DFS can overflow on big grids.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Without labelling B?* Flood-fill A's region and check each cell is 1 in B, then flood-fill B from one of those cells and compare sizes. It's the same complexity, but more code.
+  \item *Union-find instead?* Yes: label with a DSU per grid, then compare the same way.
+  \item *Shape match anywhere (translation allowed)?* Normalise each region's cells relative to its top-left cell and compare the sets with hashing.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a04\_map\_equivalence.cpp}):
+\begin{cppsolution}
+// Reference solution for A04 (Map Equivalence / Image Matching). Spoilers.
+//
+// Key ideas:
+//   1. Flood fill each grid and give every land cell the id of its region (-1 for water).
+//      Use an explicit stack, not recursion: a 700x700 region would overflow the stack.
+//   2. Region r of grid A matches iff
+//        - every cell of r lies in the SAME region s of grid B, and
+//        - r and s have the same size (so s has no extra cells outside r).
+//   3. One pass over the grid records, for each A-region, which B-region it maps to
+//      (or "mixed" if it touches water or two B-regions), plus both region sizes.
+//
+// Complexity: O(n * m) time and space.
+#include <bits/stdc++.h>
+using namespace std;
+
+// Returns a grid of region ids (-1 for 0 cells) and sets regionCount.
+static vector<vector<int>> labelRegions(const vector<vector<int>>& grid, int& regionCount) {
+    int rows = grid.size();
+    int cols = rows > 0 ? grid[0].size() : 0;
+    vector<vector<int>> region(rows, vector<int>(cols, -1));
+    regionCount = 0;
+
+    const int dr[4] = {-1, 1, 0, 0};
+    const int dc[4] = {0, 0, -1, 1};
+
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            if (grid[i][j] != 1 || region[i][j] != -1) continue;  // water or already labelled
+
+            // iterative DFS from (i, j)
+            int id = regionCount++;
+            vector<pair<int, int>> stack = {{i, j}};
+            region[i][j] = id;
+            while (!stack.empty()) {
+                auto [r, c] = stack.back();
+                stack.pop_back();
+                for (int d = 0; d < 4; d++) {
+                    int nr = r + dr[d], nc = c + dc[d];
+                    bool inside = nr >= 0 && nr < rows && nc >= 0 && nc < cols;
+                    if (inside && grid[nr][nc] == 1 && region[nr][nc] == -1) {
+                        region[nr][nc] = id;  // label when pushing so nothing is pushed twice
+                        stack.push_back({nr, nc});
+                    }
+                }
+            }
+        }
+    }
+    return region;
+}
+
+int countMatchingRegions(const vector<vector<int>>& a, const vector<vector<int>>& b) {
+    int regionsA, regionsB;
+    auto regionA = labelRegions(a, regionsA);
+    auto regionB = labelRegions(b, regionsB);
+
+    int rows = a.size();
+    int cols = rows > 0 ? a[0].size() : 0;
+
+    const int UNSET = -2, MIXED = -1;
+    vector<int> partner(regionsA, UNSET);  // the B region that A-region r sits in, or MIXED
+    vector<int> sizeA(regionsA, 0), sizeB(regionsB, 0);
+
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            if (regionB[i][j] >= 0) sizeB[regionB[i][j]]++;
+
+            int r = regionA[i][j];
+            if (r < 0) continue;  // water in A
+            sizeA[r]++;
+
+            // regionB[i][j] is -1 (water in B) or a B region id
+            if (partner[r] == UNSET) {
+                partner[r] = regionB[i][j];
+            } else if (partner[r] != regionB[i][j]) {
+                partner[r] = MIXED;
+            }
+        }
+    }
+
+    int matches = 0;
+    for (int r = 0; r < regionsA; r++) {
+        int s = partner[r];
+        if (s >= 0 && sizeB[s] == sizeA[r]) {
+            matches++;
+        }
+    }
+    return matches;
+}
+\end{cppsolution}
+
+\end{document}

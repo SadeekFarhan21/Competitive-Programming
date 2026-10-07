@@ -1,0 +1,171 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C21. Stock Prediction Game (nearest smaller day)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c21\_stock\_prediction.cpp}}
+
+\begin{problem*}
+prices[i] is the price on day i+1. For a queried day, return the nearest day whose price is strictly smaller than the queried day's price.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Days are 1-indexed.
+  \item If two days are equally near, return the smaller day number.
+  \item Return -1 if there is no such day, or if the queried day is out of range.
+  \item predictAnswers returns one answer per query, in order.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then n prices, then q, then q days.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+for each test case, one line with the q answers separated by spaces.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+1 <= n <= 2e5, 1 <= q <= 1e5, sums over all test cases
+<= 4e5, 0 <= price <= 1e9.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} For each queried day, return the nearest day (1-indexed) with a strictly smaller price; ties go to the earlier day, and no such day returns -1.
+
+\begin{keyidea}
+Precompute the nearest strictly smaller index to the left and to the right of every day with a monotonic stack, then answer each query in O(1).
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{nearestSmaller(\allowbreak{}prices,\allowbreak{} lookLeft=\allowbreak{}true)}: scan left $\rightarrow$ right; pop while \code{prices[\allowbreak{}top] >\allowbreak{}=\allowbreak{} prices[\allowbreak{}i]}; the top (if any) is the answer for i; push i.
+  \item Same scan right $\rightarrow$ left for the right side.
+  \item Per query: convert to 0-indexed; out of range $\rightarrow$ -1.
+  \item Pick whichever side is closer; equal distance $\rightarrow$ the left one; neither exists $\rightarrow$ -1. Convert back to 1-indexed.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+prices = \code{[\allowbreak{}5,\allowbreak{} 6,\allowbreak{} 8,\allowbreak{} 4,\allowbreak{} 9,\allowbreak{} 10,\allowbreak{} 8,\allowbreak{} 3,\allowbreak{} 6,\allowbreak{} 4]}, query day 6 (price 10)
+
+\begin{itemize}
+  \item Left: nearest smaller is day 5 (price 9), distance 1.
+  \item Right: nearest smaller is day 7 (price 8), distance 1.
+  \item Tie $\rightarrow$ the earlier day: \textbf{5}.
+\end{itemize}
+Query day 8 (price 3): nothing smaller on either side $\rightarrow$ \textbf{-1}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n + q) time, O(n) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item "Strictly smaller": pop on \code{>\allowbreak{}=\allowbreak{}}, not \code{>\allowbreak{}}. An equal price is not an answer.
+  \item Ties go to the left (the smaller day number).
+  \item Day out of range (0, negative, > n) $\rightarrow$ -1.
+  \item Days are 1-indexed in and out.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why is the stack O(n)?* Each index is pushed and popped at most once.
+  \item *Brute force?* Expand outward from the day, O(n) per query, which is too slow for 1e5 queries.
+  \item *Online updates to prices?* Use a segment tree of minimums and binary-search outward, O(log n) per query.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c21\_stock\_prediction.cpp}):
+\begin{cppsolution}
+// Reference solution for C21 (Stock Prediction). Spoilers.
+//
+// Key ideas:
+//   1. For every day, precompute the nearest day to the LEFT with a strictly smaller
+//      price, and the nearest one to the RIGHT. A monotonic stack does each in O(n).
+//   2. Stack rule: walking in one direction, pop while the top's price >= current price
+//      (those can never be "strictly smaller" for anyone further on); what's left on top
+//      is the answer for the current day.
+//   3. A query picks the nearer of the two; on a tie the LEFT one (smaller day number).
+//      Days are 1-indexed; out-of-range day or no smaller day -> -1.
+//
+// Complexity: O(n + q) time, O(n) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+// For each index, the nearest index in the given direction with a strictly smaller
+// price, or -1 if none.
+static vector<int> nearestSmaller(const vector<int>& prices, bool lookLeft) {
+    int n = prices.size();
+    vector<int> result(n, -1);
+    vector<int> stack;  // indices; prices strictly increase from bottom to top
+    for (int step = 0; step < n; step++) {
+        int i = lookLeft ? step : n - 1 - step;
+        while (!stack.empty() && prices[stack.back()] >= prices[i]) {
+            stack.pop_back();
+        }
+        if (!stack.empty()) result[i] = stack.back();
+        stack.push_back(i);
+    }
+    return result;
+}
+
+vector<int> predictAnswers(const vector<int>& prices, const vector<int>& queries) {
+    int n = prices.size();
+    vector<int> left = nearestSmaller(prices, true);
+    vector<int> right = nearestSmaller(prices, false);
+
+    vector<int> answers;
+    for (int day : queries) {
+        int i = day - 1;  // 1-indexed day -> 0-indexed position
+        if (i < 0 || i >= n) {
+            answers.push_back(-1);
+            continue;
+        }
+        int l = left[i], r = right[i];
+        int best;
+        if (l == -1 && r == -1) best = -1;
+        else if (l == -1) best = r;
+        else if (r == -1) best = l;
+        else best = (i - l <= r - i) ? l : r;  // tie -> left (the smaller day)
+        answers.push_back(best == -1 ? -1 : best + 1);
+    }
+    return answers;
+}
+
+int predictAnswer(const vector<int>& prices, int day) {
+    return predictAnswers(prices, {day})[0];
+}
+\end{cppsolution}
+
+\end{document}

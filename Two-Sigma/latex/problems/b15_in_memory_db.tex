@@ -1,0 +1,264 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{B15. In-Memory DB}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Also reported \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/b15\_in\_memory\_db.cpp}}
+
+\begin{problem*}
+Implement an in-memory database over pre-tokenized SQL-like statements: CREATE TABLE, INSERT INTO, and SELECT ... WHERE with AND conditions only (no OR, no nesting). SELECT returns the matching row indices.
+
+\par\smallskip\noindent\textbf{Statement shapes (exact tokens).}\par
+\begin{lstlisting}[style=plain]
+CREATE TABLE <t> ( <col> , <col> , ... )
+INSERT INTO <t> ( <v> , <v> , ... )          values in column order
+SELECT FROM <t>
+SELECT FROM <t> WHERE ( <col> <op> <v> AND <col> <op> <v> ... )
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item All values are integers (may be negative).
+  \item Rows of a table are numbered 0, 1, 2, ... in insertion order.
+  \item CREATE and INSERT return \{\}.
+  \item SELECT returns matching row indices in ascending order; without WHERE, all rows.
+  \item <op> is one of  =  !=  <  <=  >  >=   ; a column may appear in several conditions.
+  \item Unknown table, or a WHERE on an unknown column -> \{\}.
+  \item Several tables can exist at once; each has its own row numbering.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+values fit in 32-bit int; up to 10 columns per table; up to 4e4 rows in total; up to 1000 SELECT statements with up to 6 conditions each.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+one statement per line (tokens separated by spaces), until end of input.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+for each SELECT, one line with the row indices space-separated, or EMPTY.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Execute pre-tokenized \code{CREATE TABLE}, \code{INSERT INTO} and \code{SELECT .\allowbreak{}.\allowbreak{}.\allowbreak{} WHERE (\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{} AND .\allowbreak{}.\allowbreak{}.\allowbreak{})} statements over integer columns and return the indices of matching rows.
+
+\begin{keyidea}
+The statement shapes are fixed, so you don't need a real parser. Read tokens at known positions. A table is a map from column name to index plus a vector of rows. SELECT resolves each condition to \code{(\allowbreak{}column index,\allowbreak{} op,\allowbreak{} value)} once, then scans the rows.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{execute} dispatches on \code{tokens[\allowbreak{}0]}.
+  \item \code{readList(\allowbreak{}tokens,\allowbreak{} 4)} reads tokens 4, 6, 8, \ldots{} up to \code{)}, which skips the \code{,\allowbreak{}} separators. CREATE uses it for column names and INSERT for values.
+  \item CREATE: \code{columnIndex[\allowbreak{}name] =\allowbreak{} position}, stored under \code{tokens[\allowbreak{}2]}.
+  \item INSERT: an unknown table is ignored. Otherwise push the parsed values as a new row, whose row number is its position in the vector.
+  \item SELECT: an unknown table $\rightarrow$ \code{\{\}}. If \code{tokens[\allowbreak{}3] =\allowbreak{}=\allowbreak{} "WHERE"}, read the conditions at i = 5, 9, 13, \ldots{}: \code{tokens[\allowbreak{}i]} is the column, \code{[\allowbreak{}i+1]} the op, \code{[\allowbreak{}i+2]} the value. An unknown column $\rightarrow$ \code{\{\}}.
+  \item Scan the rows and keep a row only if every condition holds (\code{holds(\allowbreak{}cell,\allowbreak{} op,\allowbreak{} value)}). Return the row indices in ascending order.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\begin{lstlisting}[style=plain]
+CREATE TABLE t ( x , y )
+INSERT INTO t ( 1 , 5 )      -> row 0
+INSERT INTO t ( 3 , 2 )      -> row 1
+INSERT INTO t ( 3 , 9 )      -> row 2
+SELECT FROM t WHERE ( x = 3 AND y > 4 )
+\end{lstlisting}
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{row} & \textbf{x = 3} & \textbf{y > 4} & \textbf{keep} \\
+\hline
+0 (1,5) & no & -- & no \\
+1 (3,2) & yes & no & no \\
+2 (3,9) & yes & yes & \textbf{yes} \\
+\hline
+\end{tabularx}
+\end{center}
+Result: \code{[\allowbreak{}2]}. \code{SELECT FROM t} with no WHERE $\rightarrow$ \code{[\allowbreak{}0,\allowbreak{} 1,\allowbreak{} 2]}.
+\end{example*}
+
+\noindent\textbf{Complexity.} CREATE/INSERT O(columns). SELECT O(rows $\times$ conditions). Memory O(total cells).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item An unknown table, or a WHERE on an unknown column $\rightarrow$ \code{\{\}}. Don't crash.
+  \item The same column can appear in several conditions (\code{x >\allowbreak{} 1 AND x <\allowbreak{} 5}).
+  \item Values can be negative. Parse them with \code{stoll}, not by checking for digits.
+  \item Each table has its own row numbering, starting at 0.
+  \item Off-by-one in the WHERE loop: the step is 4 (\code{col op val AND}), not 3.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Comma-less variant \code{create table t (\allowbreak{} c1 c2 c3 )} (lowercase, no commas)?* Collect every token between \code{(\allowbreak{}} and \code{)} that isn't \code{,\allowbreak{}}. Lower-case the keywords before dispatching. Then both formats work.
+  \item *Faster SELECT on \code{=\allowbreak{}}?* Keep an index per column (value $\rightarrow$ row list, or a sorted map for ranges). Then intersect, starting from the most selective condition.
+  \item *OR and parentheses?* Parse into an expression tree with recursive descent (\code{expr :=\allowbreak{} term (\allowbreak{}OR term)*}, \code{term :=\allowbreak{} factor (\allowbreak{}AND factor)*}) and evaluate it per row.
+  \item *Invalid values (e.g. \code{INSERT .\allowbreak{}.\allowbreak{}.\allowbreak{} (\allowbreak{} abc )})?* Validate before \code{stoll}, then reject the statement or return an error code. Decide that up front and say it out loud.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/b15\_in\_memory\_db.cpp}):
+\begin{cppsolution}
+// Reference solution for B15. Spoilers.
+//
+// Key ideas:
+//   1. Statements are pre-tokenized with fixed shapes, so "parsing" is just reading
+//      tokens at known positions. Dispatch on the first token.
+//        CREATE TABLE t ( c1 , c2 , ... )            names at 4, 6, 8, ...
+//        INSERT INTO  t ( v1 , v2 , ... )            values at 4, 6, 8, ...
+//        SELECT FROM  t WHERE ( c op v AND c op v )  conditions start at 5, step 4
+//   2. A table = column name -> column index, plus a vector of rows (each row a
+//      vector of values in column order). Row number = position in that vector.
+//   3. SELECT: turn each condition into (column index, op, value) once, then scan
+//      every row and keep it only if ALL conditions hold.
+//   4. Unknown table, or a condition on an unknown column -> {}.
+//
+// Cost: CREATE/INSERT O(columns); SELECT O(rows * conditions).
+#include <bits/stdc++.h>
+using namespace std;
+
+class InMemoryDB {
+public:
+    vector<int> execute(const vector<string>& tokens) {
+        if (tokens.empty()) {
+            return {};
+        }
+        const string& command = tokens[0];
+        if (command == "CREATE") {
+            createTable(tokens);
+        } else if (command == "INSERT") {
+            insertRow(tokens);
+        } else if (command == "SELECT") {
+            return select(tokens);
+        }
+        return {};
+    }
+
+private:
+    struct Table {
+        unordered_map<string, int> columnIndex;  // column name -> position in a row
+        vector<vector<long long>> rows;          // rows[r] = values in column order
+    };
+
+    struct Condition {
+        int column;
+        string op;
+        long long value;
+    };
+
+    unordered_map<string, Table> tables;
+
+    // Tokens at start, start + 2, start + 4, ... until ")": skips the "," separators.
+    static vector<string> readList(const vector<string>& tokens, int start) {
+        vector<string> items;
+        for (int i = start; i < (int)tokens.size() && tokens[i] != ")"; i += 2) {
+            items.push_back(tokens[i]);
+        }
+        return items;
+    }
+
+    static bool holds(long long cell, const string& op, long long value) {
+        if (op == "=") return cell == value;
+        if (op == "!=") return cell != value;
+        if (op == "<") return cell < value;
+        if (op == "<=") return cell <= value;
+        if (op == ">") return cell > value;
+        if (op == ">=") return cell >= value;
+        return false;  // unknown operator matches nothing
+    }
+
+    // CREATE TABLE <t> ( <col> , <col> , ... )
+    void createTable(const vector<string>& tokens) {
+        Table table;
+        vector<string> columns = readList(tokens, 4);
+        for (int i = 0; i < (int)columns.size(); i++) {
+            table.columnIndex[columns[i]] = i;
+        }
+        tables[tokens[2]] = table;
+    }
+
+    // INSERT INTO <t> ( <v> , <v> , ... )
+    void insertRow(const vector<string>& tokens) {
+        auto found = tables.find(tokens[2]);
+        if (found == tables.end()) {
+            return;
+        }
+        vector<long long> row;
+        for (const string& v : readList(tokens, 4)) {
+            row.push_back(stoll(v));
+        }
+        found->second.rows.push_back(row);
+    }
+
+    // SELECT FROM <t> [WHERE ( <col> <op> <v> AND ... )]
+    vector<int> select(const vector<string>& tokens) {
+        auto found = tables.find(tokens[2]);
+        if (found == tables.end()) {
+            return {};
+        }
+        const Table& table = found->second;
+
+        // idea 3: resolve every condition up front
+        vector<Condition> conditions;
+        if (tokens.size() > 3 && tokens[3] == "WHERE") {
+            // tokens[i] = col, [i+1] = op, [i+2] = value, [i+3] = AND or ")"
+            for (int i = 5; i + 2 < (int)tokens.size() && tokens[i] != ")"; i += 4) {
+                auto column = table.columnIndex.find(tokens[i]);
+                if (column == table.columnIndex.end()) {
+                    return {};  // idea 4
+                }
+                conditions.push_back({column->second, tokens[i + 1], stoll(tokens[i + 2])});
+            }
+        }
+
+        vector<int> matching;
+        for (int r = 0; r < (int)table.rows.size(); r++) {
+            bool allHold = true;
+            for (const Condition& c : conditions) {
+                if (!holds(table.rows[r][c.column], c.op, c.value)) {
+                    allHold = false;
+                    break;
+                }
+            }
+            if (allHold) {
+                matching.push_back(r);
+            }
+        }
+        return matching;
+    }
+};
+\end{cppsolution}
+
+\end{document}
