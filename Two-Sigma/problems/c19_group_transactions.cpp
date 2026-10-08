@@ -17,9 +17,27 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-vector<string> groupTransactions(const vector<string>& transactions) {
+vector<string> groupTransactions(const vector<string> &transactions) {
     // your code here
-    return {};
+    map<string, int> group;
+    for (string item : transactions) {
+        group[item] += 1;
+    }
+    vector<pair<int, string>> answer;
+    for (auto x : group) {
+        answer.push_back({x.second, x.first});
+    }
+    sort(answer.begin(), answer.end(), [](const pair<int, string> &a, const pair<int, string> &b) {
+        if (a.first == b.first) {
+            return a.second < b.second;
+        }
+        return a.first > b.first;
+    });
+    vector<string> formatted_answer;
+    for (auto &[count, item] : answer) {
+        formatted_answer.push_back(item + " " + to_string(count));
+    }
+    return formatted_answer;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -33,12 +51,12 @@ int main() {
         int n;
         cin >> n;
         vector<string> tx(n);
-        for (auto& s : tx) {
+        for (auto &s : tx) {
             cin >> s;
         }
         vector<string> res = groupTransactions(tx);
         cout << res.size() << "\n";
-        for (const auto& s : res) {
+        for (const auto &s : res) {
             cout << s << "\n";
         }
     }

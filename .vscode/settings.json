@@ -19,7 +19,6 @@
   "editor.formatOnSave": true,
   "editor.formatOnPaste": false,
   "editor.formatOnType": true,
-
   /* C / C++ Configuration */
   "[c]": {
     "editor.formatOnType": true,
@@ -56,7 +55,6 @@
   },
   "code-runner.runInTerminal": true,
   "code-runner.saveFileBeforeRun": true,
-
   /* CPH: use Homebrew GCC (Apple Clang lacks <bits/stdc++.h>) */
   "cph.language.cpp.Command": "/opt/homebrew/opt/gcc/bin/g++-16",
   "cph.language.cpp.command": "/opt/homebrew/opt/gcc/bin/g++-16",
@@ -64,16 +62,14 @@
   "cph.language.cpp.args": "-O2 -std=c++23 -Wall -DCPH -I/opt/homebrew/opt/boost/include",
   "cph.language.cpp.OutputArg": "-o",
   "cph.language.cpp.outputArg": "-o",
-
   /* CPH-NG: use Homebrew GCC (Apple Clang lacks <bits/stdc++.h>) */
   "cph-ng.languages.cppCompiler": "/opt/homebrew/opt/gcc/bin/g++-16",
   "cph-ng.languages.cppCompilerArgs": "-O2 -std=c++23 -Wall -DCPH -I/opt/homebrew/opt/boost/include",
   "cph-ng.languages.cppObjcopy": "/opt/homebrew/opt/binutils/bin/gobjcopy",
   "cph-ng.run.useWrapper": false,
-
   /* LaTeX */
   "latex-workshop.formatting.latex": "latexindent",
   "latex-workshop.bibtex-format.tab": "4 spaces",
-  "workbench.colorTheme": "GitHub Dark",
+  "workbench.colorTheme": "Monokai",
   "editor.codeActionsOnSave": {}
 }

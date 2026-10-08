@@ -16,10 +16,45 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+void backtracking(int current, int target, double rate_so_far, double &best, const vector<vector<double>> &rate, vector<bool> &visited) {
+    if (current == target) {
+        if (rate_so_far > best) {
+            best = rate_so_far;
+        }
+        return;
+    }
+
+    for (int next = 0; next < rate.size(); next += 1) {
+        if (!visited[next] && rate[current][next] > 0) {
+            visited[next] = true;
+            backtracking(next, target, rate_so_far * rate[current][next], best, rate, visited);
+            visited[next] = false;
+        }
+    }
+}
+
 double bestRate(const vector<string> &names, const vector<vector<double>> &rate, const string &src, const string &dst) {
-    
-    // your code here
-    return 0.0;
+    int from = -1, to = -1;
+    for (int i = 0; i < names.size(); i++) {
+        if (names[i] == src) {
+            from = i;
+        }
+        if (names[i] == dst) {
+            to = i;
+        }
+    }
+
+    if (from == -1 || to == -1) {
+        return -1;
+    }
+    if (from == to) {
+        return 1;
+    }
+    vector<bool> visited(names.size(), false);
+    visited[from] = true;
+    double best = -1;
+    backtracking(from, to, 1, best, rate, visited);
+    return best;
 }
 
 // ===== I/O driver (do not edit) =====

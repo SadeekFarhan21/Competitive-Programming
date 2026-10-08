@@ -17,9 +17,22 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-long long maxDrawdown(const vector<int>& prices) {
-    // your code here
-    return 0;
+long long maxDrawdown(const vector<int> &prices) {
+    // So for this problem we assume that we have an array [1, 2, 4, 9, 5, 7, 8, 1, 2]
+    // for this one the max draw down is between 9 and 1 which is 8
+    // we have to find the largest element and the smallest element to the right of it that's one way to do it
+    // but the other example would be [6, 1, 9, 7, 8, 7, 8, 6, 9]
+    if (prices.size() <= 0) {
+        return 0;
+    }
+
+    int max_price = prices[0];
+    int max_drawdown = 0;
+    for (int i = 1; i < prices.size(); i++) {
+        max_price = max(max_price, prices[i]);
+        max_drawdown = max(max_price - prices[i], max_drawdown);
+    }
+    return max_drawdown;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -33,7 +46,7 @@ int main() {
         int n;
         cin >> n;
         vector<int> prices(n);
-        for (int& x : prices) {
+        for (int &x : prices) {
             cin >> x;
         }
         cout << maxDrawdown(prices) << "\n";
