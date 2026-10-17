@@ -26,3 +26,4 @@ int32_t main() {
 }
 
 // 10 minutes
+// definitely dp[coins[i]] = 1 was the key because that initializes the whole thing to be 1
