@@ -1,6 +1,8 @@
 #include <bits/stdc++.h>
 using namespace std;
-#define int MOD = 1e9 + 7;
+#define int long long
+const int MOD = 1e9 + 7;
+
 int32_t main() {
     ios::sync_with_stdio(false);
     cin.tie(0);
@@ -21,3 +23,5 @@ int32_t main() {
     cout << v[n] << '\n';
     return 0;
 }
+
+// 3 minutes
