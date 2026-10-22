@@ -22,66 +22,9 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct TreeNode {
-    long long val;
-    vector<TreeNode*> children;  // any number of kids, not just left/right
-    TreeNode(long long x) : val(x) {}
-};
-
-class Solution {
-    long long total_sum = 0;
-    long long best_diff = LLONG_MAX;
-
-    long long compute_subtree_sum(TreeNode* root) {
-        if (!root) {
-            return 0;
-        }
-        long long current_sum = root->val;
-        for (TreeNode* child : root->children) {
-            current_sum += compute_subtree_sum(child);
-        }
-        // cut the edge above root: pieces are current_sum and total_sum - current_sum
-        best_diff = min(best_diff, llabs(total_sum - 2 * current_sum));
-        return current_sum;
-    }
-
-public:
-    long long minDiff(TreeNode* root) {
-        total_sum = compute_subtree_sum(root);    // pass 1: get the total
-        best_diff = LLONG_MAX;                     // forget pass 1's scores
-        for (TreeNode* child : root->children) {   // pass 2: score every real cut
-            compute_subtree_sum(child);            // (root has no edge above it)
-        }
-        return best_diff;
-    }
-};
-
-// parent array -> real nodes. nodes[i] is node i; returns the root
-TreeNode* buildTree(const vector<int>& parent, const vector<int>& values, vector<TreeNode*>& nodes) {
-    int n = parent.size();
-    nodes.assign(n, nullptr);
-    for (int i = 0; i < n; i++) {
-        nodes[i] = new TreeNode(values[i]);
-    }
-    TreeNode* root = nullptr;
-    for (int i = 0; i < n; i++) {
-        if (parent[i] == -1) root = nodes[i];
-        else nodes[parent[i]]->children.push_back(nodes[i]);
-    }
-    return root;
-}
-
-void freeTree(vector<TreeNode*>& nodes) {
-    for (TreeNode* node : nodes) delete node;
-}
-
 long long minPartitionDiff(const vector<int>& parent, const vector<int>& values) {
-    vector<TreeNode*> nodes;
-    TreeNode* root = buildTree(parent, values, nodes);
-    Solution solver;
-    long long answer = solver.minDiff(root);
-    freeTree(nodes);
-    return answer;
+    // your code here
+    return 0;
 }
 
 // ===== I/O driver (do not edit) =====

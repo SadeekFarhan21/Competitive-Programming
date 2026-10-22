@@ -10,24 +10,9 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-long long maxCircularSubarray(const vector<long long> &nums) {
-    long long curr_min = nums[0];
-    long long curr_max = nums[0];
-    long long minimum = nums[0];
-    long long maximum = nums[0];
-    long long total = nums[0];
-    long long n = nums.size();
-    for (size_t i = 1; i < n; i++) {
-        curr_min = min(nums[i], nums[i] + curr_min);
-        curr_max = max(nums[i], nums[i] + curr_max);
-        maximum = max(maximum, curr_max);
-        minimum = min(minimum, curr_min);
-        total += nums[i];
-    }
-    if (maximum < 0) {
-        return maximum;
-    }
-    return max(maximum, total - minimum);
+long long maxCircularSubarray(const vector<int>& nums) {
+    // your code here
+    return 0;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -35,13 +20,13 @@ long long maxCircularSubarray(const vector<long long> &nums) {
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-    long long t;
+    int t;
     cin >> t;
     while (t--) {
-        long long n;
+        int n;
         cin >> n;
-        vector<long long> a(n);
-        for (long long &x : a) {
+        vector<int> a(n);
+        for (int& x : a) {
             cin >> x;
         }
         cout << maxCircularSubarray(a) << "\n";

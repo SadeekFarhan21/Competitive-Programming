@@ -14,35 +14,8 @@
 using namespace std;
 
 string multiplyStrings(string a, string b) {
-
     // your code here
-    if (a == "0" || b == "0") {
-        return "0";
-    }
-    string answer = "";
-    if ((a[0] == '-' || b[0] == '-') && !(a[0] == '-' && b[0] == '-')) {
-        answer += '-';
-    }
-
-    vector<int> result(a.size() + b.size(), 0);
-    for (int i = a.size() - 1; i >= 0; i--) {
-        for (int j = b.size() - 1; j >= 0; j--) {
-            int product = (a[i] - '0') * (b[j] - '0');
-            int sum = product + result[i + j + 1];
-            result[i + j + 1] = product % 10;
-            result[i + j] += product / 10;
-        }
-    }
-
-    int idx = 0;
-    while (idx < result.size() && result[idx] == 0) {
-        idx += 1;
-    }
-    while (idx < result.size()) {
-        answer += to_string(result[idx]);
-        idx++;
-    }
-    return answer;
+    return "";
 }
 
 // ===== I/O driver (do not edit) =====

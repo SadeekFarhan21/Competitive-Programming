@@ -17,49 +17,8 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-int dx[] = {-1, 1, 0, 0};
-int dy[] = {0, 0, -1, 1};
-
-vector<vector<int>> label_regions(vector<vector<int>> &grid, int region_count) {
-    int rows = grid.size();
-    int cols = grid[0].size();
-    vector<vector<int>> regions(rows, vector<int>(cols, -1));
-    region_count = 0;
-
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 4; j++) {
-            if (grid[i][j] != || region[i][j] != -1) {
-                continue;
-            }
-
-            int id = region_count + 1;
-            vector<pair<int, int>> stack = {{i, j}};
-            while (!stack.empty()) {
-                auto [x, y] = stack.back();
-                stack.pop_back();
-                for (int d = 0; d < 4; d++) {
-                    int nx = x + dx[d];
-                    int ny = y + dy[d];
-                    if (nx >= 0 && nx < rows && ny >= 0 && ny < cols && grid[nx][ny] == 1 && region[nx][ny] == -1) {
-                        region[nx][ny] = id;
-                        stack.push_back({nx, ny});
-                    }
-                }
-            }
-        }
-    }
-    return region;
-}
-
-int countMatchingRegions(const vector<vector<int>> &a, const vector<vector<int>> &b) {
+int countMatchingRegions(const vector<vector<int>>& a, const vector<vector<int>>& b) {
     // your code here
-    int regions_a, regions_b;
-    auto region_a = label_regions(a, regions_a);
-    auto region_b = label_regions(b, regions_b);
-
-    int rows = a.size();
-    int cols = a[0].size();
-    
     return 0;
 }
 
@@ -74,7 +33,7 @@ int main() {
         int n, m;
         cin >> n >> m;
         vector<vector<int>> a(n, vector<int>(m)), b(n, vector<int>(m));
-        for (auto *g : {&a, &b}) {
+        for (auto* g : {&a, &b}) {
             for (int i = 0; i < n; i++) {
                 string row;
                 cin >> row;
