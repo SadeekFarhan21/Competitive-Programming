@@ -1,0 +1,175 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C29. Linear Interpolator}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$ \quad$\cdot$\quad practice file \texttt{problems/c29\_linear\_interpolator.cpp}}
+
+\begin{problem*}
+\begin{lstlisting}[style=plain]
+You are given n known points (x, y) sorted by strictly increasing x, and q
+query x-coordinates. Return the linearly interpolated y-value for every query.
+For a query x between adjacent points (x1, y1) and (x2, y2):
+    y = y1 + (x - x1) * (y2 - y1) / (x2 - x1)
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item A query that exactly matches a known x returns that point's y.
+  \item Every query lies in [x1, xn]; queries are NOT sorted.
+  \item interpolate returns one value per query, in order. The driver prints each with 6 decimals, and prints 0.000000 instead of -0.000000.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+n, then n lines "x y", then q, then q query x-coordinates.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line with the q interpolated values separated by spaces.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+2 <= n <= 2e5, 1 <= q <= 2e5, x1 < x2 < ... < xn,
+x and y are signed 32-bit integers.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Given points sorted by x and unsorted query x's inside \code{[\allowbreak{}x1,\allowbreak{} xn]}, return the linearly interpolated y for each query.
+
+\begin{keyidea}
+Binary search each query for the last known x that is \code{<\allowbreak{}=\allowbreak{}} it (clamped so it has a right neighbour), then apply \code{y1 + (\allowbreak{}x $-$ x1)$\cdot$(\allowbreak{}y2 $-$ y1)/(\allowbreak{}x2 $-$ x1)} in \code{double}, because the product can need 64+ bits.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{findSegment(\allowbreak{}xs,\allowbreak{} x)}: binary search over \code{[\allowbreak{}0,\allowbreak{} n $-$ 2]} for the largest i with \code{xs[\allowbreak{}i] <\allowbreak{}=\allowbreak{} x}. Searching only up to \code{n $-$ 2} means a query equal to \code{xn} lands in the last segment instead of falling off the end.
+  \item \code{interpolateOnSegment}: if \code{x} equals \code{x1} or \code{x2}, return that y directly. Otherwise convert \code{x $-$ x1}, \code{y2 $-$ y1} and \code{x2 $-$ x1} to \code{double} (all exact, at most 2\^{}32) and return \code{y1 + dx * rise / run}.
+  \item \code{interpolate}: one lookup per query, answers kept in query order.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+points \code{(\allowbreak{}0,\allowbreak{}0) (\allowbreak{}10,\allowbreak{}100) (\allowbreak{}20,\allowbreak{}0)}, queries \code{0 5 10 15 20}
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{x} & \textbf{segment i} & \textbf{(x1,y1)--(x2,y2)} & \textbf{y} \\
+\hline
+0 & 0 & (0,0)--(10,100) & exact match $\rightarrow$ 0 \\
+5 & 0 & (0,0)--(10,100) & 0 + 5$\cdot$100/10 = 50 \\
+10 & 1 & (10,100)--(20,0) & exact match $\rightarrow$ 100 \\
+15 & 1 & (10,100)--(20,0) & 100 + 5$\cdot$($-$100)/10 = 50 \\
+20 & 1 (clamped) & (10,100)--(20,0) & exact match $\rightarrow$ 0 \\
+\hline
+\end{tabularx}
+\end{center}
+Output: \code{0.\allowbreak{}000000 50.\allowbreak{}000000 100.\allowbreak{}000000 50.\allowbreak{}000000 0.\allowbreak{}000000}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O((n + q) log n) time, O(q) extra space for the answers.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Overflow: \code{x $-$ x1} and \code{y2 $-$ y1} each reach 2\^{}32, so their product reaches 2\^{}64. That breaks \code{int} \textbf{and} \code{long long}. Use \code{double} (or \code{\_\allowbreak{}\_\allowbreak{}int128} for the numerator).
+  \item \code{x =\allowbreak{}=\allowbreak{} xn}: \code{upper\_\allowbreak{}bound $-$ 1} gives \code{n $-$ 1}, and \code{i + 1} is then out of bounds. Clamp to \code{n $-$ 2}.
+  \item Queries are not sorted, so a single two-pointer sweep needs sorting them first (keep their original indices).
+  \item Exact match: return the stored y. \code{y1 + dx$\cdot$rise/run} already gives it exactly, but \code{y1 + slope$\cdot$dx} can be off by a rounding error.
+  \item Tiny negative results print as \code{-\allowbreak{}0.\allowbreak{}000000} unless you clamp (the driver does).
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Queries arrive sorted?* Walk one pointer along the segments: O(n + q), no binary search.
+  \item *How precise is double here?* About 16 significant digits. With |y| near 2\^{}31 that leaves 6--7 decimals, so the last printed digit can wobble. Exact: keep \code{num =\allowbreak{} y1$\cdot$run + dx$\cdot$rise} in \code{\_\allowbreak{}\_\allowbreak{}int128} and divide once.
+  \item *Queries outside \code{[\allowbreak{}x1,\allowbreak{} xn]}?* Ask: clamp to the end values, or extrapolate with the first/last segment.
+  \item *Many updates to the points?* Keep them in a \code{std::map<\allowbreak{}x,\allowbreak{} y>\allowbreak{}}; \code{upper\_\allowbreak{}bound} then gives the right neighbour and \code{prev} the left one, O(log n) each.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c29\_linear\_interpolator.cpp}):
+\begin{cppsolution}
+// Reference solution for C29 (Linear Interpolator). Spoilers.
+//
+// Key ideas:
+//   1. Queries are not sorted, so find each query's segment with a binary search:
+//      the last known x that is <= the query.
+//   2. Clamp that index to n - 2 so a query equal to the last x still has a right
+//      neighbour. An exact match on any known x returns its y directly (no rounding).
+//   3. (x - x1) * (y2 - y1) can reach 2^64: it overflows int AND long long, so do the
+//      arithmetic in double (or __int128 for the numerator).
+//
+// Complexity: O((n + q) log n) time, O(q) extra space for the answers.
+#include <bits/stdc++.h>
+using namespace std;
+
+// index i of the segment [xs[i], xs[i + 1]] that contains x (requires xs[0] <= x <= xs[n-1])
+int findSegment(const vector<int>& xs, int x) {
+    int lo = 0, hi = (int)xs.size() - 2;
+    while (lo < hi) {
+        int mid = lo + (hi - lo + 1) / 2;
+        if (xs[mid] <= x) {
+            lo = mid;  // xs[mid] is still at or left of x
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return lo;
+}
+
+double interpolateOnSegment(int x1, int y1, int x2, int y2, int x) {
+    if (x == x1) {
+        return y1;
+    }
+    if (x == x2) {
+        return y2;
+    }
+    double dx = (double)x - x1;     // up to 2^32, exact in a double
+    double rise = (double)y2 - y1;  // up to 2^32, exact in a double
+    double run = (double)x2 - x1;
+    return y1 + dx * rise / run;
+}
+
+vector<double> interpolate(const vector<int>& xs, const vector<int>& ys, const vector<int>& queries) {
+    vector<double> result;
+    result.reserve(queries.size());
+    for (int x : queries) {
+        int i = findSegment(xs, x);
+        result.push_back(interpolateOnSegment(xs[i], ys[i], xs[i + 1], ys[i + 1], x));
+    }
+    return result;
+}
+\end{cppsolution}
+
+\end{document}

@@ -1,0 +1,219 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C24. Real-Time Tick Aggregator}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c24\_tick\_aggregator.cpp}}
+
+\begin{problem*}
+Ingest (symbol, price, timestamp\_ms) ticks that may arrive up to 500 ms late and answer OHLC + VWAP queries for bars of fixed duration (unit volume per tick).
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Bar index = floor(ts / duration). getBar(sym, t) returns the bar with index floor(t / duration) (t need not be aligned). Timestamps are >= 0.
+  \item Per symbol, a tick with ts < (max ts accepted so far for that symbol) - 500 is DROPPED (ts == max - 500 is still accepted). Dropped ticks change nothing.
+  \item open  = price of the tick with the smallest ts in the bar (tie: first to arrive) close = price of the tick with the largest ts in the bar (tie: last to arrive)
+  \item high/low = max/min price; vwap = mean price (unit volume).
+  \item No ticks in that bar (or unknown symbol) -> nullopt.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+up to 1.3e5 ticks interleaved with up to 5e4 queries, up to 200 symbols; prices are multiples of 0.25 (may be negative).
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+first line is the bar duration in ms; then one command per line until
+end of input:
+  TICK <symbol> <price> <ts>
+  BAR <symbol> <t>   -> prints "open high low close vwap" (6 decimals), or NONE
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per BAR command.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Ingest (symbol, price, ts) ticks that may arrive late and answer open/high/low/close/vwap for fixed-length time bars.
+
+\begin{keyidea}
+Never store ticks. Keep one running accumulator per (symbol, ts / duration). Decide open and close by timestamp, not by arrival order, and drop ticks that are more than 500 ms behind the newest accepted tick for that symbol.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{maxTs[\allowbreak{}symbol]} = newest accepted timestamp. A new symbol just records it. Otherwise drop the tick if \code{ts <\allowbreak{} maxTs -\allowbreak{} 500}, else \code{maxTs =\allowbreak{} max(\allowbreak{}maxTs,\allowbreak{} ts)}.
+  \item Find the accumulator \code{bars[\allowbreak{}symbol][\allowbreak{}ts / duration]} (created on first use).
+  \item \code{ts <\allowbreak{} firstTs} (strict) $\rightarrow$ this tick becomes open. Strict means that on a tie the first arrival keeps open.
+  \item \code{ts >\allowbreak{}=\allowbreak{} lastTs} $\rightarrow$ this tick becomes close. \code{>\allowbreak{}=\allowbreak{}} means that on a tie the last arrival wins close.
+  \item Update high, low, sum and count.
+  \item \code{getBar(\allowbreak{}sym,\allowbreak{} t)}: look up bar \code{t / duration}. If it's missing, return nullopt. Otherwise return open, high, low, close and \code{sum / count}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+duration = 1000.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tick} & \textbf{maxTs before} & \textbf{Accepted?} & \textbf{Bar 1 after} \\
+\hline
+A 10 @1200 & -- & yes & open 10, close 10, high 10, low 10 \\
+A 12 @1900 & 1200 & yes & close 12 (1900 $\ge$ 1200), high 12 \\
+A 11 @1500 & 1900 & yes (1500 $\ge$ 1400) & open/close unchanged, sum 33, count 3 \\
+A 9 @1300 & 1900 & \textbf{no} (1300 < 1400) & unchanged \\
+\hline
+\end{tabularx}
+\end{center}
+\code{BAR A 1000} $\rightarrow$ open 10, high 12, low 10, close 12, vwap 11.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(1) average per tick and per query (hash lookups). Memory is O(number of non-empty bars).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item \code{ts =\allowbreak{}=\allowbreak{} maxTs -\allowbreak{} 500} is still accepted. Only strictly older ticks are dropped.
+  \item A dropped tick changes nothing, including \code{maxTs}.
+  \item The late check is per symbol, not global.
+  \item Out-of-order ticks inside a bar: open is the smallest ts and close the largest ts, not the first and last to arrive.
+  \item The tie rules are first arrival for open (strict \code{<\allowbreak{}}) and last arrival for close (\code{>\allowbreak{}=\allowbreak{}}).
+  \item \code{getBar} with an unaligned \code{t} means the bar containing \code{t}.
+  \item Unknown symbol or empty bar $\rightarrow$ nullopt.
+  \item Prices can be negative, so initialise high/low to $\pm$1e18, not 0.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Real volumes?* Store \code{sum(\allowbreak{}price$\cdot$volume)} and \code{sum(\allowbreak{}volume)}; vwap is their ratio.
+  \item *Memory grows forever?* Bars older than \code{maxTs -\allowbreak{} 500 -\allowbreak{} duration} can never change, so emit them and evict them.
+  \item *Many readers and one writer?* Lock per symbol, or shard symbols across threads.
+  \item *Why a hash map of bars and not a vector?* Timestamps are sparse and unbounded, so most bar indices would be empty.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c24\_tick\_aggregator.cpp}):
+\begin{cppsolution}
+// Reference solution for C24. Spoilers.
+//
+// Key ideas:
+//   1. Late-tick filter: per symbol remember the largest timestamp accepted so far.
+//      Drop a tick if ts < maxTs - 500 (ts == maxTs - 500 is still fine).
+//      A dropped tick changes nothing, not even maxTs.
+//   2. A bar is identified by (symbol, ts / duration). Keep one running accumulator
+//      per bar: we never need the individual ticks, only open/high/low/close/sum/count.
+//   3. Ticks can arrive out of order inside a bar, so open/close are decided by
+//      timestamp, not by arrival:
+//        open  = smallest ts, update on STRICT <  -> the first arrival wins a tie
+//        close = largest ts,  update on >=        -> the last arrival wins a tie
+//   4. vwap = sum / count (every tick has volume 1).
+//
+// Cost: O(1) average per tick (hash map lookups); O(1) per query; memory O(number of bars).
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Bar {
+    double open = 0, high = 0, low = 0, close = 0, vwap = 0;
+};
+
+class TickAggregator {
+public:
+    explicit TickAggregator(long long barDurationMs) : duration(barDurationMs) {}
+
+    void ingest(const string& symbol, double price, long long tsMs) {
+        // idea 1: drop ticks that are too late for this symbol
+        auto seen = maxTs.find(symbol);
+        if (seen == maxTs.end()) {
+            maxTs[symbol] = tsMs;
+        } else {
+            if (tsMs < seen->second - 500) {
+                return;
+            }
+            seen->second = max(seen->second, tsMs);
+        }
+
+        // idea 2: update the bar this tick falls into
+        Accumulator& bar = bars[symbol][tsMs / duration];
+
+        // idea 3: open/close by timestamp, with the tie rules
+        if (tsMs < bar.firstTs) {
+            bar.firstTs = tsMs;
+            bar.open = price;
+        }
+        if (tsMs >= bar.lastTs) {
+            bar.lastTs = tsMs;
+            bar.close = price;
+        }
+        bar.high = max(bar.high, price);
+        bar.low = min(bar.low, price);
+        bar.sum += price;
+        bar.count++;
+    }
+
+    optional<Bar> getBar(const string& symbol, long long tStart) {
+        auto symbolBars = bars.find(symbol);
+        if (symbolBars == bars.end()) {
+            return nullopt;
+        }
+        // tStart need not be aligned: it names the bar it falls into
+        auto found = symbolBars->second.find(tStart / duration);
+        if (found == symbolBars->second.end()) {
+            return nullopt;
+        }
+        const Accumulator& acc = found->second;
+        Bar result;
+        result.open = acc.open;
+        result.high = acc.high;
+        result.low = acc.low;
+        result.close = acc.close;
+        result.vwap = acc.sum / acc.count;  // idea 4
+        return result;
+    }
+
+private:
+    struct Accumulator {
+        long long firstTs = LLONG_MAX;  // so the first tick always becomes open
+        long long lastTs = LLONG_MIN;   // and close
+        double open = 0, close = 0;
+        double high = -1e18, low = 1e18;  // prices may be negative
+        double sum = 0;
+        int count = 0;
+    };
+
+    long long duration;
+    unordered_map<string, unordered_map<long long, Accumulator>> bars;  // symbol -> bar index -> acc
+    unordered_map<string, long long> maxTs;                             // symbol -> largest accepted ts
+};
+\end{cppsolution}
+
+\end{document}

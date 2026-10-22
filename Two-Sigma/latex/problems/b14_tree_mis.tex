@@ -1,0 +1,163 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{B14. Maximum Independent Set on a Tree (pairwise strangers)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Also reported \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/b14\_tree\_mis.cpp}}
+
+\begin{problem*}
+n people, numbered 0..n-1, and n-1 pairs (u, v) of people who know each other. The graph is guaranteed to be a tree. Return the largest number of people you can select such that no two selected people know each other.
+
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+n = 5, edges = [(0,1), (0,2), (1,3), (1,4)] -> 3   (pick 2, 3, 4)
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item The edges form one connected tree (no cycles, no duplicates, no self-loops).
+  \item n = 1 -> 1 (one person, no edges).
+  \item The tree can be a path of 1e5 people. Deep recursion may overflow the stack, so prefer an iterative DFS/BFS.
+\end{itemize}
+\par\smallskip\noindent\textbf{Follow-up (talk, don't code).}\par
+without the tree guarantee the problem is NP-hard. For small graphs use bitmask search (see A10); for bipartite graphs, MIS = n - maximum matching (Konig's theorem).
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then n-1 lines "u v".
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the answer.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 <= n <= 1e5, sum of n <= 2e5.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} On a tree of n people, pick the most people such that no two picked people are connected by an edge.
+
+\begin{keyidea}
+Tree DP with two states per node: \code{take[\allowbreak{}u] =\allowbreak{} 1 + $\Sigma$ skip[\allowbreak{}child]} and \code{skip[\allowbreak{}u] =\allowbreak{} $\Sigma$ max(\allowbreak{}take[\allowbreak{}child],\allowbreak{} skip[\allowbreak{}child])}. The answer is \code{max(\allowbreak{}take[\allowbreak{}root],\allowbreak{} skip[\allowbreak{}root])}.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Build the adjacency list from the edges.
+  \item BFS from node 0, recording each node's parent and the visit order.
+  \item Initialise \code{take =\allowbreak{} 1}, \code{skip =\allowbreak{} 0} for every node.
+  \item Walk the order backwards (skipping the root): fold each child into its parent with the two formulas.
+  \item Return \code{max(\allowbreak{}take[\allowbreak{}0],\allowbreak{} skip[\allowbreak{}0])}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+n = 5, edges (0,1) (0,2) (1,3) (1,4)
+
+\begin{itemize}
+  \item Leaves 2, 3, 4: take = 1, skip = 0.
+  \item Node 1 (children 3, 4): take = 1 + 0 + 0 = 1; skip = 1 + 1 = 2.
+  \item Node 0 (children 1, 2): take = 1 + skip1 + skip2 = 1 + 2 + 0 = 3; skip = max(1,2) + max(1,0) = 3.
+  \item Answer \textbf{3} (e.g. \{2, 3, 4\}).
+\end{itemize}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n) time and space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item n = 1 $\rightarrow$ 1.
+  \item Greedy "take the root" is wrong (a root with two children that each have two leaves).
+  \item A path of 1e5 nodes: recursive DFS can overflow the stack, so use BFS order.
+  \item Edges are undirected, so track parent/visited to avoid walking back up.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Not a tree?* Maximum independent set is NP-hard. For $\le$ \~{}40 nodes use bitmask / branch-and-bound (A10); for bipartite graphs MIS = n $-$ maximum matching (K\H{o}nig); otherwise use heuristics.
+  \item *Return the actual set?* Walk down from the root: take u if \code{take[\allowbreak{}u] >\allowbreak{} skip[\allowbreak{}u]} and its parent wasn't taken; otherwise skip it.
+  \item *Weighted people?* Replace the 1 in \code{take[\allowbreak{}u]} with the person's weight.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/b14\_tree\_mis.cpp}):
+\begin{cppsolution}
+// Reference solution for B14 (Maximum Independent Set on a Tree). Spoilers.
+//
+// Key ideas:
+//   1. Root the tree anywhere (node 0). For each node u keep two numbers:
+//        take[u] = best for u's subtree if u IS picked    = 1 + sum of skip[child]
+//        skip[u] = best for u's subtree if u is NOT picked = sum of max(take[child], skip[child])
+//      (if u is picked its children can't be; if not, each child does whatever is better)
+//   2. Answer = max(take[root], skip[root]).
+//   3. Children must be finished before parents. Avoid recursion (a 1e5 path would
+//      overflow the stack): BFS from the root, then process that order backwards.
+//   Follow-up: on a general graph MIS is NP-hard -> bitmask search for small n (A10);
+//   for bipartite graphs, MIS = n - maximum matching (Konig).
+//
+// Complexity: O(n) time and space.
+#include <bits/stdc++.h>
+using namespace std;
+
+int maxIndependentSet(int n, const vector<pair<int, int>>& edges) {
+    vector<vector<int>> adj(n);
+    for (auto [u, v] : edges) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    // BFS from 0: records each node's parent and an order with parents before children
+    vector<int> order = {0}, parent(n, -1);
+    vector<bool> visited(n, false);
+    visited[0] = true;
+    for (size_t k = 0; k < order.size(); k++) {
+        int u = order[k];
+        for (int v : adj[u]) {
+            if (visited[v]) continue;
+            visited[v] = true;
+            parent[v] = u;
+            order.push_back(v);
+        }
+    }
+
+    vector<int> take(n, 1), skip(n, 0);  // take starts at 1: the node itself
+    for (int k = n - 1; k >= 1; k--) {   // children first; k = 0 is the root
+        int child = order[k], p = parent[child];
+        take[p] += skip[child];
+        skip[p] += max(take[child], skip[child]);
+    }
+    return max(take[0], skip[0]);
+}
+\end{cppsolution}
+
+\end{document}

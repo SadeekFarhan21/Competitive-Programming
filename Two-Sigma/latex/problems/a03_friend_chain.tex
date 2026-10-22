@@ -1,0 +1,182 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A03. Friend Chain}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a03\_friend\_chain.cpp}}
+
+\begin{problem*}
+Input is a list of [from, to, company]. Within one company, friendship is transitive. Find the longest chain of friends and return the product of the ids.
+
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item Each company is its own friendship graph; a person in two companies is counted separately in each.
+  \item A "chain" is a connected component inside one company.
+  \item Pick the component with the most people; on a tie, the larger product wins.
+  \item Return the product of the ids in it (1-2-3-4 -> 24). Empty input -> 0.
+  \item A self-edge [a, a, c] puts a alone in a component. Duplicate edges are allowed.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: m, then m lines "from to company".
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the product.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+0 <= m <= 1e5, sum of m <= 1e5, 1 <= ids <= 1e9, 0 <= company <= 1e9,
+the answer fits in a signed 64-bit integer.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Edges \code{[\allowbreak{}from,\allowbreak{} to,\allowbreak{} company]}; inside each company friendship is transitive. Return the product of ids in the largest friend group (tie $\rightarrow$ larger product).
+
+\begin{keyidea}
+A friend chain is a connected component, so use union-find with one DSU per company, because the same person in two companies is counted separately. Ids go up to 1e9, so the DSU keeps its parents in a hash map. Then compute (size, product) for every component and keep the best.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{dsuByCompany[\allowbreak{}company].\allowbreak{}unite(\allowbreak{}from,\allowbreak{} to)} for every edge. \code{find} creates a person on first sight, so a self-edge just registers them.
+  \item For each company, copy the list of people (because \code{find} modifies the map), then group by root and accumulate \code{size +=\allowbreak{} 1} and \code{product *=\allowbreak{} id}.
+  \item Keep the component with the largest size; on a tie, the larger product.
+  \item Return its product (0 if there were no edges).
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{[\allowbreak{}1,\allowbreak{}2,\allowbreak{}7],\allowbreak{} [\allowbreak{}2,\allowbreak{}3,\allowbreak{}7],\allowbreak{} [\allowbreak{}3,\allowbreak{}4,\allowbreak{}7]} $\rightarrow$ company 7: unite(1,2), unite(2,3), unite(3,4) $\rightarrow$ one component \{1, 2, 3, 4\}, size 4, product 1$\cdot$2$\cdot$3$\cdot$4 = \textbf{24}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(m $\cdot$ $\alpha$) for the unions plus O(people) for the grouping. O(people) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Separate DSU per company: \code{[\allowbreak{}1,\allowbreak{}2,\allowbreak{}A],\allowbreak{} [\allowbreak{}2,\allowbreak{}3,\allowbreak{}B]} is two groups of size 2, not one of size 3.
+  \item On a size tie, the larger product wins.
+  \item Self-edge \code{[\allowbreak{}a,\allowbreak{} a,\allowbreak{} c]} $\rightarrow$ a alone (size 1).
+  \item Duplicate edges are harmless.
+  \item Products need \code{long long} (the answer fits).
+  \item Empty input $\rightarrow$ 0.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why union-find over BFS?* Both work. DSU handles a stream of edges incrementally and needs no adjacency lists.
+  \item *Complexity of find?* With path compression (here, path halving) it's nearly O(1) amortised. Adding union by size makes it O($\alpha$(n)).
+  \item *What if the product overflows?* Return it modulo something, compare by the sum of logs, or use big integers.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a03\_friend\_chain.cpp}):
+\begin{cppsolution}
+// Reference solution for A03 (Friend Chain). Spoilers.
+//
+// Key ideas:
+//   1. Friendship is transitive inside one company, so a "chain" = connected component.
+//      Union-find (DSU) builds components; keep ONE DSU PER COMPANY.
+//   2. Ids go up to 1e9, so the DSU stores parents in a hash map instead of an array.
+//   3. For every component compute (size, product of ids). Answer = product of the largest
+//      component; on a size tie, the larger product wins. Empty input -> 0.
+//
+// Complexity: O(m * alpha) for the unions plus O(people) to collect components.
+#include <bits/stdc++.h>
+using namespace std;
+
+struct DSU {
+    unordered_map<int, int> parent;
+
+    int find(int x) {
+        if (!parent.count(x)) {
+            parent[x] = x; // first time we see x: it is its own component
+        }
+        while (parent[x] != x) {
+            parent[x] = parent[parent[x]]; // path halving keeps trees shallow
+            x = parent[x];
+        }
+        return x;
+    }
+
+    void unite(int a, int b) {
+        parent[find(a)] = find(b);
+    }
+};
+
+long long friendChain(const vector<array<int, 3>> &edges) {
+    // 1) one DSU per company
+    unordered_map<int, DSU> dsuByCompany;
+    for (const auto &[from, to, company] : edges) {
+        dsuByCompany[company].unite(from, to); // a self-edge just registers the person
+    }
+
+    // 2) every component of every company competes; keep the best (size, product)
+    bool found = false;
+    long long bestSize = 0, bestProduct = 0;
+    for (auto &[company, dsu] : dsuByCompany) {
+        // copy the people first: find() writes to dsu.parent while we'd be iterating it
+        vector<int> people;
+        for (const auto &[person, parent] : dsu.parent) {
+            people.push_back(person);
+        }
+
+        unordered_map<int, pair<long long, long long>> sizeAndProduct; // root -> (size, product)
+        for (int person : people) {
+            int root = dsu.find(person);
+            auto it = sizeAndProduct.find(root);
+            if (it == sizeAndProduct.end()) {
+                sizeAndProduct[root] = {1, person};
+            } else {
+                it->second.first += 1;
+                it->second.second *= person;
+            }
+        }
+
+        for (const auto &[root, info] : sizeAndProduct) {
+            auto [size, product] = info;
+            bool better = !found || size > bestSize || (size == bestSize && product > bestProduct);
+            if (better) {
+                found = true;
+                bestSize = size;
+                bestProduct = product;
+            }
+        }
+    }
+    return bestProduct; // 0 when there were no edges
+}
+\end{cppsolution}
+
+\end{document}

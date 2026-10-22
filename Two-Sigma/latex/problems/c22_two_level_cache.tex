@@ -1,0 +1,247 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C22. Multi-Level Cache Simulator}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c22\_two\_level\_cache.cpp}}
+
+\begin{problem*}
+Build a two-level cache (L1, L2) in front of a backing store. Both levels use least-recently-used (LRU) eviction. A miss in L1 checks L2; an L2 hit promotes the item to L1; an L1 eviction writes back to L2; an L2 eviction writes back to the backing store.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item L1 and L2 are exclusive: a key lives in at most one of them.
+  \item get(key): L1 hit  -> key becomes most recently used in L1, return value. L2 hit  -> remove from L2, insert into L1 as most recent (with evictions), return value. miss    -> if key is in the store: insert into L1 (with evictions), return value. otherwise return -1 and cache nothing.
+  \item put(key, value): writes into L1 as most recent (removing the key from L2 if it is there), then handles evictions.
+  \item Evictions: if L1 is over capacity, its least recently used entry moves to L2 as most recent; if L2 is then over capacity, its least recently used entry is written to the store.
+  \item The store changes ONLY on an L2 eviction or flush().
+  \item flush(): writes every L1 and L2 entry to the store; both levels keep their contents.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+capacities >= 1, values >= 0, up to 2e5 operations with capacities in the thousands.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+l1 l2 s, then s lines "key value" (initial store), then Q, then Q commands:
+GET k | PUT k v | FLUSH | STORE
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+per GET: the returned value. Per STORE: the backing store's contents
+sorted by key as "k:v k:v ...", or "EMPTY".
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Build L1 and L2 LRU caches in front of a backing store. L1 evictions go to L2, L2 evictions go to the store, and the two levels never hold the same key.
+
+\begin{keyidea}
+Write one \code{LRU} class whose \code{put} returns the evicted entry. Then every insert into L1 goes through one helper that pushes evictions down: L1 $\rightarrow$ L2 $\rightarrow$ store.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{LRU}: \code{list<\allowbreak{}pair<\allowbreak{}key,\allowbreak{}value>\allowbreak{}>\allowbreak{}} with the most recent at the front, plus \code{unordered\_\allowbreak{}map<\allowbreak{}key,\allowbreak{} list iterator>\allowbreak{}}. \code{get} and \code{put} splice the node to the front. \code{put} returns \code{items.\allowbreak{}back(\allowbreak{})} when over capacity. \code{erase} removes a key.
+  \item \code{insertL1(\allowbreak{}k,\allowbreak{} v)}: \code{l1.\allowbreak{}put}. If something was evicted, \code{l2.\allowbreak{}put} it. If that evicts, write it to \code{store}.
+  \item \code{get(\allowbreak{}k)}:
+\begin{itemize}
+  \item L1 hit $\rightarrow$ return its value (already made most recent).
+  \item L2 hit $\rightarrow$ \code{l2.\allowbreak{}erase(\allowbreak{}k)}, then \code{insertL1}.
+  \item Store hit $\rightarrow$ \code{insertL1}.
+  \item Otherwise $\rightarrow$ \code{-\allowbreak{}1}.
+\end{itemize}
+  \item \code{put(\allowbreak{}k,\allowbreak{} v)}: \code{l2.\allowbreak{}erase(\allowbreak{}k)} (exclusive levels), then \code{insertL1(\allowbreak{}k,\allowbreak{} v)}.
+  \item \code{flush}: copy every L1 and L2 entry into the store. Both levels keep their contents.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+L1 capacity 1, L2 capacity 1, store \code{\{\}}
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Op} & \textbf{L1} & \textbf{L2} & \textbf{store} \\
+\hline
+put(1,10) & [1] & [] & \{\} \\
+put(2,20) & [2] & [1] & \{\} \\
+put(3,30) & [3] & [2] & \{1:10\} \\
+get(1) $\rightarrow$ 10 & [1] & [3] & \{1:10, 2:20\} \\
+\hline
+\end{tabularx}
+\end{center}
+On \code{get(\allowbreak{}1)}, key 1 is found in the store and inserted into L1. L1 evicts 3 into L2, and L2 evicts 2 into the store.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(1) average per get/put. flush is O(L1 + L2). Space O(L1 + L2).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item \code{put} on a key that is in L2 must remove it from L2, or a stale copy stays there.
+  \item The store changes \textbf{only} on an L2 eviction or \code{flush}. A plain \code{put} doesn't write through.
+  \item A miss that isn't in the store returns -1 and caches nothing.
+  \item An L2 hit is promoted to L1 and removed from L2, and the promotion may cascade evictions.
+  \item \code{splice} keeps iterators valid, so the map entries stay correct.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why list + hash map?* The list gives O(1) reorder and evict, and the map gives O(1) lookup of the node.
+  \item *Write-through vs write-back?* This is write-back: dirty data reaches the store only on eviction or flush, which is faster but can lose data on a crash.
+  \item *Thread safety?* Wrap each operation in one mutex, or shard by key with a lock per shard.
+  \item *Inclusive vs exclusive levels?* Exclusive gives more total capacity. Inclusive makes L1 eviction trivial.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c22\_two\_level\_cache.cpp}):
+\begin{cppsolution}
+// Reference solution for C22. Spoilers.
+//
+// Key ideas:
+//   1. Write ONE LRU class first: a list of (key, value) with the most recent at the front,
+//      plus a hash map key -> list iterator. splice() moves a node to the front in O(1).
+//      put() returns the evicted (key, value) if it went over capacity.
+//   2. Every insert into L1 goes through insertL1(), which runs the eviction chain:
+//      L1 eviction -> put into L2 -> L2 eviction -> write to the store.
+//   3. L1 and L2 are exclusive: when a key moves up to L1 (L2 hit, or put), erase it from L2.
+//   4. The store only changes on an L2 eviction or flush(). A miss that is not in the
+//      store returns -1 and caches nothing.
+//
+// Cost: O(1) average per get/put; flush is O(L1 + L2).
+#include <bits/stdc++.h>
+using namespace std;
+
+class LRU {
+public:
+    explicit LRU(int cap) : capacity(cap) {}
+
+    // If present: copy the value out, mark as most recent, return true.
+    bool get(int key, int& value) {
+        auto it = pos.find(key);
+        if (it == pos.end()) {
+            return false;
+        }
+        items.splice(items.begin(), items, it->second);  // move node to the front
+        value = it->second->second;
+        return true;
+    }
+
+    // Insert or update as most recent. Returns the evicted entry, if any.
+    optional<pair<int, int>> put(int key, int value) {
+        auto it = pos.find(key);
+        if (it != pos.end()) {
+            it->second->second = value;
+            items.splice(items.begin(), items, it->second);
+            return nullopt;
+        }
+        items.push_front({key, value});
+        pos[key] = items.begin();
+        if ((int)items.size() > capacity) {
+            pair<int, int> victim = items.back();  // least recently used
+            pos.erase(victim.first);
+            items.pop_back();
+            return victim;
+        }
+        return nullopt;
+    }
+
+    void erase(int key) {
+        auto it = pos.find(key);
+        if (it != pos.end()) {
+            items.erase(it->second);
+            pos.erase(it);
+        }
+    }
+
+    const list<pair<int, int>>& all() const { return items; }
+
+private:
+    int capacity;
+    list<pair<int, int>> items;                                  // front = most recent
+    unordered_map<int, list<pair<int, int>>::iterator> pos;      // key -> node in items
+};
+
+class TwoLevelCache {
+public:
+    TwoLevelCache(int l1Capacity, int l2Capacity, unordered_map<int, int>& backing)
+        : l1(l1Capacity), l2(l2Capacity), store(backing) {}
+
+    int get(int key) {
+        int value;
+        if (l1.get(key, value)) {  // L1 hit: get() already made it most recent
+            return value;
+        }
+        if (l2.get(key, value)) {  // L2 hit: promote to L1 (levels are exclusive)
+            l2.erase(key);
+            insertL1(key, value);
+            return value;
+        }
+        auto it = store.find(key);
+        if (it == store.end()) {   // nowhere: cache nothing
+            return -1;
+        }
+        insertL1(key, it->second);  // store hit: bring into L1 (store itself unchanged)
+        return it->second;
+    }
+
+    void put(int key, int value) {
+        l2.erase(key);  // the key must not stay in L2 with an old value
+        insertL1(key, value);
+    }
+
+    void flush() {
+        for (const auto& [k, v] : l1.all()) store[k] = v;
+        for (const auto& [k, v] : l2.all()) store[k] = v;
+    }
+
+private:
+    LRU l1;
+    LRU l2;
+    unordered_map<int, int>& store;
+
+    // Insert into L1 and run the eviction chain L1 -> L2 -> store.
+    void insertL1(int key, int value) {
+        auto fromL1 = l1.put(key, value);
+        if (!fromL1) {
+            return;
+        }
+        auto fromL2 = l2.put(fromL1->first, fromL1->second);
+        if (fromL2) {
+            store[fromL2->first] = fromL2->second;
+        }
+    }
+};
+\end{cppsolution}
+
+\end{document}

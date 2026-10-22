@@ -1,0 +1,215 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A13. Malloc}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a13\_malloc.cpp}}
+
+\begin{problem*}
+Simulate a memory allocator over an int array `mem` of size n, using array indices as addresses. Implement malloc(size) and free(ptr). All bookkeeping must live inside mem itself: no auxiliary containers proportional to n.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Every chunk is preceded by a 2-cell header inside mem; malloc returns the index of the first payload cell (the cell right after the header). Initially the whole array is one free chunk: header at 0, payload from 2.
+  \item First-fit: scan chunks from index 0 and take the first free chunk whose payload capacity >= size.
+  \item Split: if the leftover (payload capacity - size) is > 2 cells, the chunk is split, and the leftover becomes a new free chunk (2-cell header + payload) right after the allocated payload. Otherwise the whole chunk is handed out.
+  \item malloc returns -1 when nothing fits, or when size <= 0.
+  \item free(ptr) merges the chunk with the next chunk and with the previous chunk when they are free, so adjacent free chunks never stay separate. ptr is always a live pointer returned by malloc.
+  \item Payload cells belong to the caller: the tests write arbitrary values into them through at() and expect them untouched until freed. The tests check exact returned addresses.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+3 <= n <= 2e5, up to \~{}1000 live blocks.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+n Q, then Q commands:
+MALLOC size          prints the returned address
+FREE p
+WRITE p len val      sets at(p) .. at(p+len-1) = val (inside a live payload)
+CHECK p len val      prints OK if all those cells still equal val, else CORRUPT
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per MALLOC and per CHECK.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Simulate \code{malloc} and \code{free} over an int array, keeping all bookkeeping inside the array itself, with first-fit, splitting and coalescing, and exact addresses checked.
+
+\begin{keyidea}
+An implicit free list. Each chunk starts with a 2-cell header \code{[\allowbreak{}capacity,\allowbreak{} isFree]}, and the next chunk's header is at \code{h + 2 + capacity}. Walking from 0 visits every chunk in address order.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Constructor: one free chunk, \code{mem[\allowbreak{}0] =\allowbreak{} n -\allowbreak{} 2}, \code{mem[\allowbreak{}1] =\allowbreak{} 1}.
+  \item \code{malloc(\allowbreak{}size)}: if \code{size <\allowbreak{}=\allowbreak{} 0} $\rightarrow$ -1. Walk the headers from 0 and take the first free chunk with \code{capacity >\allowbreak{}=\allowbreak{} size}.
+  \item If \code{leftover =\allowbreak{} capacity -\allowbreak{} size >\allowbreak{} 2}, split: write a new free header at \code{h + 2 + size} with capacity \code{leftover -\allowbreak{} 2}, and set \code{mem[\allowbreak{}h] =\allowbreak{} size}. Otherwise keep the whole chunk.
+  \item Mark it used and return \code{h + 2}.
+  \item \code{free(\allowbreak{}ptr)}: walk from 0 until \code{h + 2 =\allowbreak{}=\allowbreak{} ptr}, remembering \code{prev}. Mark it free.
+  \item If the next chunk is free, \code{mem[\allowbreak{}h] +=\allowbreak{} 2 + capacity(\allowbreak{}next)}. Then, if \code{prev} is free, \code{mem[\allowbreak{}prev] +=\allowbreak{} 2 + capacity(\allowbreak{}h)}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+n = 20
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Op} & \textbf{Result} & \textbf{Chunks (header: cap, state)} \\
+\hline
+start &  & 0: 18 free \\
+malloc(5) & 2 & 0: 5 used, 7: 11 free \\
+malloc(3) & 9 & 0: 5 used, 7: 3 used, 12: 6 free \\
+free(2) &  & 0: 5 free, 7: 3 used, 12: 6 free \\
+free(9) &  & 7 absorbs 12 $\rightarrow$ 7: 11 free, then 0 absorbs 7 $\rightarrow$ 0: 18 free \\
+\hline
+\end{tabularx}
+\end{center}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(number of chunks) per malloc or free. No extra memory beyond \code{mem}.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Split only when leftover > 2. A leftover of exactly 2 would be a header with 0 payload, so hand out the whole chunk.
+  \item Merge next first, then previous, so one \code{free} can join three chunks into one.
+  \item Return \code{-\allowbreak{}1} for \code{size <\allowbreak{}=\allowbreak{} 0} or when nothing fits.
+  \item Never touch payload cells. The tests write into them and check they stay unchanged.
+  \item Exact addresses are tested, so first fit means scanning from address 0 every time.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why walk from 0 in free?* To find the previous chunk. A footer (boundary tag) at the end of each chunk would make finding the previous chunk O(1).
+  \item *Faster malloc?* An explicit free list (linked through free payloads), or segregated lists by size class.
+  \item *First fit vs best fit?* First fit is fast and simple. Best fit causes less fragmentation but needs a full scan or a sorted structure.
+  \item *Alignment?* Round \code{size} up to the alignment, e.g. 8 bytes, before searching.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a13\_malloc.cpp}):
+\begin{cppsolution}
+// Reference solution for A13. Spoilers.
+//
+// Key ideas:
+//   1. Implicit free list inside mem. Every chunk starts with a 2-cell header:
+//        mem[h]     = payload capacity
+//        mem[h + 1] = 1 if free, 0 if used
+//      The payload starts at h + 2, and the next chunk's header is at h + 2 + capacity.
+//      Walking header -> next header from 0 visits every chunk in address order.
+//   2. malloc = first fit: walk from 0, take the first free chunk with capacity >= size.
+//      Split only if the leftover is > 2 (room for a header AND at least 1 payload cell);
+//      otherwise hand out the whole chunk, capacity unchanged.
+//   3. free = walk from 0 to find the chunk (remembering the previous header), mark it free,
+//      merge the NEXT chunk into it if free, then merge it into the PREVIOUS chunk if free.
+//      Next first, so a previous-merge swallows everything in one go.
+//
+// Cost: O(number of chunks) per malloc/free; no extra memory beyond mem.
+#include <bits/stdc++.h>
+using namespace std;
+
+class Allocator {
+public:
+    explicit Allocator(int n) : mem(n, 0) {
+        if (n > HEADER) {  // one big free chunk covering everything
+            setHeader(0, n - HEADER, true);
+        }
+    }
+
+    int malloc(int size) {
+        int n = mem.size();
+        if (size <= 0 || n <= HEADER) {
+            return -1;
+        }
+        for (int h = 0; h < n; h = nextHeader(h)) {
+            if (!isFree(h) || capacity(h) < size) {
+                continue;
+            }
+            int leftover = capacity(h) - size;
+            if (leftover > HEADER) {
+                // split: [header|size cells][header|leftover - 2 cells]
+                int rest = h + HEADER + size;
+                setHeader(rest, leftover - HEADER, true);
+                mem[h] = size;
+            }
+            mem[h + 1] = 0;  // used
+            return h + HEADER;  // address of the first payload cell
+        }
+        return -1;
+    }
+
+    void free(int ptr) {
+        int n = mem.size();
+        // find the header of ptr, remembering the chunk before it
+        int prev = -1;
+        int h = 0;
+        while (h < n && h + HEADER != ptr) {
+            prev = h;
+            h = nextHeader(h);
+        }
+        if (h >= n) {
+            return;
+        }
+        mem[h + 1] = 1;  // free
+
+        int next = nextHeader(h);
+        if (next < n && isFree(next)) {
+            mem[h] += HEADER + capacity(next);  // absorb next (its header becomes payload)
+        }
+        if (prev != -1 && isFree(prev)) {
+            mem[prev] += HEADER + capacity(h);  // previous absorbs this one
+        }
+    }
+
+    int& at(int addr) { return mem[addr]; }
+
+private:
+    static const int HEADER = 2;
+    vector<int> mem;
+
+    int capacity(int h) const { return mem[h]; }
+    bool isFree(int h) const { return mem[h + 1] == 1; }
+    int nextHeader(int h) const { return h + HEADER + mem[h]; }
+
+    void setHeader(int h, int cap, bool free) {
+        mem[h] = cap;
+        mem[h + 1] = free ? 1 : 0;
+    }
+};
+\end{cppsolution}
+
+\end{document}

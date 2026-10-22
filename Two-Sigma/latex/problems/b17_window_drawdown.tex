@@ -1,0 +1,196 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{B17. Max Drawdown over Every Window (follow-up to A01)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Also reported \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/b17\_window\_drawdown.cpp}}
+
+\begin{problem*}
+Given prices and a window length k, return the maximum drawdown of every contiguous window prices[i..i+k-1], for i = 0 .. n-k. Drawdown is defined as in A01: the largest prices[a] - prices[b] with a < b inside the window, or 0.
+
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+prices = [1, 9, 6, 7, 5, 8], k = 3
+[1, 9, 6] -> 3, [9, 6, 7] -> 3, [6, 7, 5] -> 2, [7, 5, 8] -> 2
+answer = [3, 3, 2, 2]
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item 1 <= k <= n. With k = 1 every window's drawdown is 0.
+  \item O(n * k) is too slow for the big tests. Aim for O(n log n) or O(n).
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n and k, then n integers.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the n-k+1 answers separated by spaces.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 <= k <= n <= 1e5, sum of n <= 2e5, 1 <= price <= 1e9.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} For every window of length k, return its max drawdown (largest \code{p[\allowbreak{}a] -\allowbreak{} p[\allowbreak{}b]} with a < b inside the window).
+
+\begin{keyidea}
+Summarise a run of prices as (max, min, best). Two runs in time order combine as \code{best =\allowbreak{} max(\allowbreak{}L.\allowbreak{}best,\allowbreak{} R.\allowbreak{}best,\allowbreak{} L.\allowbreak{}max -\allowbreak{} R.\allowbreak{}min)}. That combine is associative, so a two-stack queue gives every window's summary in O(1) amortised.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{single(\allowbreak{}p) =\allowbreak{} (\allowbreak{}p,\allowbreak{} p,\allowbreak{} 0)}; \code{combine(\allowbreak{}earlier,\allowbreak{} later)} as above.
+  \item Back stack: push new prices; each slot caches \code{combine(\allowbreak{}slot below,\allowbreak{} me)}.
+  \item To pop the oldest: if the front stack is empty, pour the back stack into it (each slot caches \code{combine(\allowbreak{}me,\allowbreak{} slot below)}), then pop the front top.
+  \item Window summary = \code{combine(\allowbreak{}front.\allowbreak{}top,\allowbreak{} back.\allowbreak{}top)} (or whichever is non-empty).
+  \item Push each price; once i $\ge$ k pop one; once the window is full, record \code{summary(\allowbreak{}).\allowbreak{}best}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{[\allowbreak{}1,\allowbreak{} 9,\allowbreak{} 6,\allowbreak{} 7,\allowbreak{} 5,\allowbreak{} 8]}, k = 3
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Window} & \textbf{Biggest drop} & \textbf{Answer} \\
+\hline
+1 9 6 & 9$\rightarrow$6 & 3 \\
+9 6 7 & 9$\rightarrow$6 & 3 \\
+6 7 5 & 7$\rightarrow$5 & 2 \\
+7 5 8 & 7$\rightarrow$5 & 2 \\
+\hline
+\end{tabularx}
+\end{center}
+$\rightarrow$ \code{[\allowbreak{}3,\allowbreak{} 3,\allowbreak{} 2,\allowbreak{} 2]}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n) amortised time, O(k) space. (Segment tree with the same combine: O(n log n).)
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item A monotonic deque doesn't work: in \code{[\allowbreak{}9,\allowbreak{} 1,\allowbreak{} 20,\allowbreak{} 18]} the window max is 20 but the best drop is 9$\rightarrow$1.
+  \item The order inside \code{combine} matters: the earlier run's max minus the later run's min.
+  \item k = 1 $\rightarrow$ all zeros; k = n $\rightarrow$ same as A01.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why does the two-stack queue work?* Each element moves from back to front once, and the cached prefix summaries make every query 2 lookups.
+  \item *Simpler acceptable answer?* A segment tree storing (max, min, best) per node, with a range query per window.
+  \item *Brute force?* Run A01 on each window: O(n$\cdot$k).
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/b17\_window\_drawdown.cpp}):
+\begin{cppsolution}
+// Reference solution for B17 (Max Drawdown over every window). Spoilers.
+//
+// Key ideas:
+//   1. A monotonic deque is NOT enough: the drawdown depends on the ORDER of prices in the
+//      window, not just its max and min.
+//   2. Summarise a run of prices (in time order) as (max, min, best drop). Two runs L then R
+//      combine as: max = max(L.max, R.max), min = min(L.min, R.min),
+//      best = max(L.best, R.best, L.max - R.min)   (peak in L, trough in R).
+//      This combine is associative, so any "sliding window aggregate" trick works.
+//   3. Sliding window = a queue built from two stacks. Each stack slot caches the combined
+//      summary of itself and everything beneath it, so the whole window's summary is
+//      combine(front stack's top, back stack's top). When the front stack is empty, pour
+//      the back stack into it (each price moves once -> O(1) amortised).
+//   Alternative: a segment tree over the prices with the same combine, O(n log n).
+//
+// Complexity: O(n) amortised time, O(k) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Summary {
+    long long max, min, best;
+};
+
+static Summary single(long long price) { return {price, price, 0}; }
+
+// `earlier` must come before `later` in time.
+static Summary combine(const Summary& earlier, const Summary& later) {
+    return {std::max(earlier.max, later.max), std::min(earlier.min, later.min),
+            std::max({earlier.best, later.best, earlier.max - later.min})};
+}
+
+// A FIFO queue of prices that can report the Summary of everything inside it.
+struct WindowQueue {
+    // back: newest on top. Slot i = summary of back[0..i] (older ones below, so "below, then me").
+    vector<long long> backPrices;
+    vector<Summary> backAgg;
+    // front: oldest on top. Slot i = summary of front[i..0] (me, then the newer ones below).
+    vector<Summary> frontAgg;
+
+    void push(long long price) {
+        Summary s = single(price);
+        backAgg.push_back(backAgg.empty() ? s : combine(backAgg.back(), s));
+        backPrices.push_back(price);
+    }
+
+    void pop() {
+        if (frontAgg.empty()) {
+            // pour back into front: the newest goes in first, so the oldest ends on top
+            while (!backPrices.empty()) {
+                Summary s = single(backPrices.back());
+                backPrices.pop_back();
+                frontAgg.push_back(frontAgg.empty() ? s : combine(s, frontAgg.back()));
+            }
+            backAgg.clear();
+        }
+        frontAgg.pop_back();
+    }
+
+    Summary summary() const {
+        if (frontAgg.empty()) return backAgg.back();
+        if (backAgg.empty()) return frontAgg.back();
+        return combine(frontAgg.back(), backAgg.back());  // front holds the older prices
+    }
+};
+
+vector<long long> windowDrawdown(const vector<int>& prices, int k) {
+    WindowQueue window;
+    vector<long long> answers;
+    for (size_t i = 0; i < prices.size(); i++) {
+        window.push(prices[i]);
+        if ((int)i >= k) window.pop();                           // drop prices[i - k]
+        if ((int)i >= k - 1) answers.push_back(window.summary().best);  // window is full
+    }
+    return answers;
+}
+\end{cppsolution}
+
+\end{document}

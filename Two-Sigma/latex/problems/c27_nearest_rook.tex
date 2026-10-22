@@ -1,0 +1,236 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C27. Nearest Rook}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c27\_nearest\_rook.cpp}}
+
+\begin{problem*}
+Given x[], y[] and names[] for n points on a plane, for each queried name return the name of the nearest other point that shares the same x or the same y as the queried point, or "NONE" if there is no such point.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item Distance is Manhattan distance.
+  \item The query point itself never counts.
+  \item Ties go to the lexicographically smallest name.
+  \item Names are unique, and every query is one of the names. Another point at the same coordinate is at distance 0 and counts.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each:
+n, then n lines "name x y",
+q, then q names.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+for each test case, q lines with the answers.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+1 <= n <= 1e5, 1 <= q <= 2e4, |x|, |y| <= 1e9, sums over all
+test cases also <= 1e5; names are lowercase letters/digits.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} For each queried point, find the nearest other point on the same x or same y line (Manhattan distance, ties $\rightarrow$ smallest name), or \code{NONE}.
+
+\begin{keyidea}
+Group points into vertical lines (same x) and horizontal lines (same y), each sorted by (position, name). On a line, only three candidates can win: another point at the same position (distance 0), the nearest position below, and the nearest position above. Binary search finds them. Sorting by name within a position means the first entry at any position has the smallest name, which handles the tie-break.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Build \code{byX[\allowbreak{}x] =\allowbreak{} [\allowbreak{}(\allowbreak{}y,\allowbreak{} name,\allowbreak{} index)]} and \code{byY[\allowbreak{}y] =\allowbreak{} [\allowbreak{}(\allowbreak{}x,\allowbreak{} name,\allowbreak{} index)]}, and sort each line by (position, name).
+  \item For a query point \code{self} at position c on a line:
+\begin{itemize}
+  \item \code{[\allowbreak{}sameStart,\allowbreak{} sameEnd)} = the entries at position c. The first one that isn't \code{self} is a distance-0 candidate.
+  \item If \code{sameStart} isn't the beginning, the previous entry's position \code{below} is the nearest lower position. Jump to the start of that run for the smallest name.
+  \item If \code{sameEnd} isn't the end, it is the nearest higher position, and already the smallest name there.
+\end{itemize}
+  \item \code{Best::consider(\allowbreak{}dist,\allowbreak{} name)} keeps the smaller distance, then the smaller name.
+  \item Search both lines; no candidate $\rightarrow$ \code{NONE}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+points a(1,1), b(1,4), c(5,1).
+
+\begin{itemize}
+  \item Query a: line x=1 has [a@1, b@4] $\rightarrow$ b at distance 3. Line y=1 has [a@1, c@5] $\rightarrow$ c at distance 4. Answer \textbf{b}.
+  \item Query b: line x=1 $\rightarrow$ a at distance 3; line y=4 has only b. Answer \textbf{a}.
+  \item Query c: line y=1 $\rightarrow$ a at distance 4; line x=5 has only c. Answer \textbf{a}.
+\end{itemize}
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n log n) to build, O(log n) per query, O(n) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item The query point itself never counts, but another point at the same coordinate counts at distance 0.
+  \item Ties: the smallest name among all candidates on both lines.
+  \item For the lower neighbour, the entry just before the run is the largest name at that position: jump to the start of the run.
+  \item Coordinates up to 1e9: compute distances in \code{long long}.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why not scan the whole line?* With one long line (all points sharing x), that's O(n) per query, so O(nq) overall.
+  \item *Points can move or be added?* Use an ordered \code{set} per line instead of a sorted vector: O(log n) inserts and erases.
+  \item *Queen moves (diagonals too)?* Add lines keyed by \code{x $-$ y} and \code{x + y}, and use the same search on each.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c27\_nearest\_rook.cpp}):
+\begin{cppsolution}
+// Reference solution for C27 (Nearest Rook). Spoilers.
+//
+// Key ideas:
+//   1. A rook only "sees" points on the same vertical line (same x) or horizontal line
+//      (same y). Group points by line, and sort each line by (position, name).
+//   2. For a query point at position c on a line, only three kinds of points can win:
+//        - another point at the same position c (distance 0),
+//        - the nearest position below c,
+//        - the nearest position above c.
+//      Binary search finds them. Because each line is sorted by (position, name), the
+//      first entry at any position is the smallest name there, which is the tie-break.
+//   3. Do this on both lines, keep the best (distance, name). No candidate -> "NONE".
+//
+// Complexity: O(n log n) to build, O(log n) per query. O(n) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+namespace {
+
+struct Entry {
+    int pos;       // coordinate along the line
+    string name;
+    int index;     // which point this is
+
+    bool operator<(const Entry& o) const {
+        if (pos != o.pos) return pos < o.pos;
+        return name < o.name;
+    }
+};
+
+using Line = vector<Entry>;
+
+bool positionBelow(const Entry& e, int value) { return e.pos < value; }
+bool valueBelowPosition(int value, const Entry& e) { return value < e.pos; }
+
+// first entry with position >= p
+Line::const_iterator firstAtOrAfter(const Line& line, int p) {
+    return lower_bound(line.begin(), line.end(), p, positionBelow);
+}
+
+// first entry with position > p
+Line::const_iterator firstAfter(const Line& line, int p) {
+    return upper_bound(line.begin(), line.end(), p, valueBelowPosition);
+}
+
+// Best answer so far: smallest distance, then smallest name.
+struct Best {
+    long long dist = LLONG_MAX;
+    string name = "NONE";
+
+    void consider(long long d, const string& candidate) {
+        if (d < dist || (d == dist && candidate < name)) {
+            dist = d;
+            name = candidate;
+        }
+    }
+};
+
+// Check the candidates on one line for the query point `self` sitting at position c.
+void searchLine(const Line& line, int c, int self, Best& best) {
+    auto sameStart = firstAtOrAfter(line, c);  // run of entries at position c
+    auto sameEnd = firstAfter(line, c);
+
+    // same position: the run is sorted by name and contains `self` once,
+    // so the answer is the first entry of the run that isn't self
+    for (auto it = sameStart; it != sameEnd; ++it) {
+        if (it->index != self) {
+            best.consider(0, it->name);
+            break;
+        }
+    }
+
+    // nearest position below c: jump to the START of that run for the smallest name
+    if (sameStart != line.begin()) {
+        int below = prev(sameStart)->pos;
+        best.consider((long long)c - below, firstAtOrAfter(line, below)->name);
+    }
+
+    // nearest position above c: sameEnd is already the first (smallest name) there
+    if (sameEnd != line.end()) {
+        best.consider((long long)sameEnd->pos - c, sameEnd->name);
+    }
+}
+
+}  // namespace
+
+vector<string> nearestRook(const vector<int>& x, const vector<int>& y,
+                           const vector<string>& names, const vector<string>& queries) {
+    int n = x.size();
+
+    // vertical lines keyed by x (position = y), horizontal lines keyed by y (position = x)
+    map<int, Line> byX, byY;
+    unordered_map<string, int> indexOf;
+    for (int i = 0; i < n; i++) {
+        byX[x[i]].push_back({y[i], names[i], i});
+        byY[y[i]].push_back({x[i], names[i], i});
+        indexOf[names[i]] = i;
+    }
+    for (auto& [key, line] : byX) sort(line.begin(), line.end());
+    for (auto& [key, line] : byY) sort(line.begin(), line.end());
+
+    vector<string> answers;
+    for (const string& q : queries) {
+        auto found = indexOf.find(q);
+        if (found == indexOf.end()) {
+            answers.push_back("NONE");
+            continue;
+        }
+        int self = found->second;
+
+        Best best;
+        searchLine(byX.at(x[self]), y[self], self, best);
+        searchLine(byY.at(y[self]), x[self], self, best);
+        answers.push_back(best.name);
+    }
+    return answers;
+}
+\end{cppsolution}
+
+\end{document}

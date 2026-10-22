@@ -1,0 +1,233 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C23. Order Book Replay and VWAP}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c23\_order\_book\_replay.cpp}}
+
+\begin{problem*}
+Replay ADD / CANCEL / TRADE events for one instrument, maintain the book, and answer bestBid(), bestAsk() and VWAP queries over executed trades.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item ADD rests an order (orderId, side BUY/SELL, price, quantity). Ids are unique.
+  \item CANCEL removes whatever remains of the order. Unknown / already-gone id -> ignored.
+  \item TRADE executes min(quantity, remaining) of resting order `orderId` at the EVENT's price, reduces the order (removing it at 0) and records a trade (timestamp, event price, executed qty). Unknown id -> ignored, no trade recorded.
+  \item bestBid() = highest price with resting BUY quantity, bestAsk() = lowest price with resting SELL quantity; nullopt if that side is empty.
+  \item vwap(a, b) = sum(price * qty) / sum(qty) over trades with a <= timestamp <= b; no trades in the window -> 0.0.
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+event timestamps are non-decreasing; up to 1.5e5 events interleaved with up to 3e4 BID/ASK/VWAP queries; prices up to 1e6, quantities up to 1e9.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+one command per line, until end of input:
+ADD <id> <BUY|SELL> <price> <qty> <ts>
+CANCEL <id>
+TRADE <id> <price> <qty> <ts>
+BID            -> prints bestBid(), or NONE
+ASK            -> prints bestAsk(), or NONE
+VWAP <a> <b>   -> prints vwap(a, b) with 6 decimals
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per BID / ASK / VWAP command.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Replay ADD / CANCEL / TRADE events to maintain bid and ask levels, and answer best bid, best ask and VWAP over a time window of trades.
+
+\begin{keyidea}
+Keep a map of live orders and two sorted \code{price $\rightarrow$ total qty} maps, so the best price is always \code{begin(\allowbreak{})}. Trades arrive in time order, so prefix sums plus binary search answer VWAP in O(log T).
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item ADD: store the order and add its quantity at its side's price level.
+  \item CANCEL: if the order is known, subtract its remaining quantity from its level and erase it.
+  \item TRADE: if the order is known, \code{filled =\allowbreak{} min(\allowbreak{}event qty,\allowbreak{} remaining)}. Reduce its level (at its \textbf{resting} price), and the order, removing it at 0. Record the trade at the \textbf{event's} price.
+  \item \code{changeLevel}: \code{level +=\allowbreak{} delta}, and erase the level when it reaches 0.
+  \item \code{bestBid} is \code{bids.\allowbreak{}begin(\allowbreak{})} (sorted with \code{greater<\allowbreak{}>\allowbreak{}}), and \code{bestAsk} is \code{asks.\allowbreak{}begin(\allowbreak{})}.
+  \item VWAP(a, b): \code{lo =\allowbreak{} lower\_\allowbreak{}bound(\allowbreak{}a)} and \code{hi =\allowbreak{} upper\_\allowbreak{}bound(\allowbreak{}b)} on the trade timestamps. The answer is \code{(\allowbreak{}PV[\allowbreak{}hi] $-$ PV[\allowbreak{}lo]) / (\allowbreak{}Q[\allowbreak{}hi] $-$ Q[\allowbreak{}lo])}, or 0 if there's no quantity.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Event} & \textbf{Bids} & \textbf{Asks} & \textbf{Trades} \\
+\hline
+ADD a BUY 100$\times$5 & 100:5 &  &  \\
+ADD b SELL 102$\times$3 & 100:5 & 102:3 &  \\
+ADD c BUY 101$\times$2 & 101:2, 100:5 & 102:3 &  \\
+TRADE c @101$\times$2 t=3 & 100:5 & 102:3 & (3, 101, 2) \\
+TRADE a @99$\times$1 t=5 & 100:4 & 102:3 & (5, 99, 1) \\
+\hline
+\end{tabularx}
+\end{center}
+Best bid = 100, best ask = 102. VWAP(0, 10) = (101$\cdot$2 + 99$\cdot$1) / 3 = 100.333333.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(log P) per event, where P is the number of price levels. O(log T) per VWAP query. Space O(orders + levels + trades).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Ignore a CANCEL or TRADE for an unknown or already-gone id, and record no trade for it.
+  \item A TRADE fills at most the remaining quantity.
+  \item The book level uses the order's resting price, while VWAP uses the event's price.
+  \item Erase empty levels, or a level with quantity 0 shows up as the best price.
+  \item No trades in the window $\rightarrow$ 0.0. Use \code{long double} for the price $\times$ qty sums.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why \code{map} and not a heap?* Levels need update and erase by price, and a heap can't erase an arbitrary element cheaply.
+  \item *Trades out of time order?* Use a Fenwick tree or segment tree indexed by compressed timestamp.
+  \item *Per-order FIFO at each level?* Store a \code{list} of order ids per price level (price-time priority).
+  \item *Floating-point error?* Keep \code{price*qty} sums in integers (\code{\_\allowbreak{}\_\allowbreak{}int128}) and divide once at the end.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c23\_order\_book\_replay.cpp}):
+\begin{cppsolution}
+// Reference solution for C23. Spoilers.
+//
+// Key ideas:
+//   1. orders: id -> the resting order (side, price, remaining quantity).
+//   2. Price levels: map<price, total qty>. Bids sorted high -> low (greater<>), asks low -> high,
+//      so the best price is always begin(). Erase a level when it reaches 0.
+//   3. Every ADD / CANCEL / TRADE is just "change the quantity at one level" (changeLevel).
+//   4. VWAP: trades arrive in time order, so keep prefix sums of price*qty and of qty.
+//      For a window [a, b], lower_bound(a) .. upper_bound(b) gives the trade range,
+//      and VWAP = (PV[hi] - PV[lo]) / (Q[hi] - Q[lo]). long double for price*qty sums.
+//
+// Cost: O(log P) per event (P = price levels), O(log T) per VWAP query (T = trades).
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Event {
+    string type;
+    string orderId;
+    string side;
+    int price = 0;
+    int quantity = 0;
+    long long timestamp = 0;
+};
+
+class OrderBookReplayer {
+public:
+    void process(const Event& e) {
+        if (e.type == "ADD") {
+            orders[e.orderId] = e;
+            changeLevel(e.side, e.price, e.quantity);
+        } else if (e.type == "CANCEL") {
+            auto it = orders.find(e.orderId);
+            if (it == orders.end()) {
+                return;  // unknown or already gone: ignore
+            }
+            const Event& o = it->second;
+            changeLevel(o.side, o.price, -o.quantity);
+            orders.erase(it);
+        } else if (e.type == "TRADE") {
+            auto it = orders.find(e.orderId);
+            if (it == orders.end()) {
+                return;  // unknown id: ignore, no trade recorded
+            }
+            Event& o = it->second;
+            int filled = min(e.quantity, o.quantity);
+            if (filled <= 0) {
+                return;
+            }
+            changeLevel(o.side, o.price, -filled);  // the book level is the order's RESTING price
+            o.quantity -= filled;
+            if (o.quantity == 0) {
+                orders.erase(it);
+            }
+            recordTrade(e.timestamp, e.price, filled);  // the trade itself is at the EVENT's price
+        }
+    }
+
+    optional<int> bestBid() const {
+        if (bids.empty()) return nullopt;
+        return bids.begin()->first;  // highest bid
+    }
+
+    optional<int> bestAsk() const {
+        if (asks.empty()) return nullopt;
+        return asks.begin()->first;  // lowest ask
+    }
+
+    double vwap(long long windowStart, long long windowEnd) {
+        if (windowStart > windowEnd) {
+            return 0.0;
+        }
+        // trades with windowStart <= ts <= windowEnd are indices [lo, hi)
+        int lo = lower_bound(tradeTs.begin(), tradeTs.end(), windowStart) - tradeTs.begin();
+        int hi = upper_bound(tradeTs.begin(), tradeTs.end(), windowEnd) - tradeTs.begin();
+        long long qty = prefQty[hi] - prefQty[lo];
+        if (qty == 0) {
+            return 0.0;
+        }
+        return (double)((prefPriceQty[hi] - prefPriceQty[lo]) / qty);
+    }
+
+private:
+    unordered_map<string, Event> orders;  // live orders, quantity = remaining
+    map<int, int, greater<int>> bids;     // price -> total qty, best (highest) first
+    map<int, int> asks;                   // price -> total qty, best (lowest) first
+    vector<long long> tradeTs;            // trade timestamps, non-decreasing
+    vector<long double> prefPriceQty{0};  // prefPriceQty[i] = sum of price*qty of the first i trades
+    vector<long long> prefQty{0};         // prefQty[i] = sum of qty of the first i trades
+
+    void changeLevel(const string& side, int price, int delta) {
+        if (side == "BUY") {
+            bids[price] += delta;
+            if (bids[price] == 0) bids.erase(price);
+        } else {
+            asks[price] += delta;
+            if (asks[price] == 0) asks.erase(price);
+        }
+    }
+
+    void recordTrade(long long ts, int price, int qty) {
+        tradeTs.push_back(ts);
+        prefPriceQty.push_back(prefPriceQty.back() + (long double)price * qty);
+        prefQty.push_back(prefQty.back() + qty);
+    }
+};
+\end{cppsolution}
+
+\end{document}

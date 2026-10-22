@@ -1,0 +1,256 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A09. HashMap from Scratch (separate chaining + resizing)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a09\_hashmap.cpp}}
+
+\begin{problem*}
+Implement a hash map from long long keys to long long values WITHOUT using any standard hash table or tree container (no unordered\_map, unordered\_set, map, set). Use an array of buckets, each a linked list (chaining) of (key, value) nodes.
+
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item Start with 16 buckets. After a put() that ADDS a new key, if size > 0.75 * buckets, double the bucket count and rehash every entry into the new array. Updating an existing key never resizes. remove() never shrinks.
+  \item put(k, v): insert, or overwrite the value if k is already present.
+  \item get(k): the value, or nullopt if absent.
+  \item remove(k): true if k was present (and is now gone), else false.
+  \item size(): number of keys. bucketCount(): current number of buckets.
+  \item HashMap(true) must send every key to bucket 0 (a deliberately bad hash) so that collisions are tested; everything else must still work. HashMap() uses a real hash.
+  \item Keys can be negative.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+Q, then Q commands, one per line:
+NEW / NEWBAD    replace the map with a fresh HashMap() / HashMap(true)
+PUT k v         (no output)
+GET k           -> value, or NONE
+DEL k           -> 1 if removed, else 0
+SIZE            -> size()
+CAP             -> bucketCount()
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per GET / DEL / SIZE / CAP.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+Q <= 3e5; |k|, |v| <= 1e18; with NEWBAD at most 2000 keys are live.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Implement \code{put} / \code{get} / \code{remove} / \code{size} for a \code{long long $\rightarrow$ long long} map without any standard hash or tree container. Use separate chaining, and double the bucket count when the load goes over 0.75.
+
+\begin{keyidea}
+An array of buckets, each a singly linked list of \code{(\allowbreak{}key,\allowbreak{} value)} nodes. When the load factor passes 0.75, double the array and re-insert every node using the new modulus, because a key's bucket depends on the bucket count.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Start with 16 null bucket heads. \code{bucketOf(\allowbreak{}key,\allowbreak{} n)} = mixed hash \% n, or always 0 in bad-hash mode.
+  \item \code{put}: walk the bucket. If the key is found, overwrite the value and return (no resize). Otherwise push a new node at the head, \code{count++}, and if \code{count * 4 >\allowbreak{} buckets * 3}, rehash into double the buckets.
+  \item \code{rehash(\allowbreak{}newN)}: for every node in every old chain, compute \code{bucketOf(\allowbreak{}key,\allowbreak{} newN)} and move the node to the head of that new chain. Then swap the arrays.
+  \item \code{get}: walk the bucket and return the value or nullopt.
+  \item \code{remove}: walk with \code{Node** link} (the address of the pointer to the current node). On a match, \code{*link =\allowbreak{} node-\allowbreak{}>\allowbreak{}next}, delete the node, \code{count-\allowbreak{}-\allowbreak{}}. Head, middle and tail removal all use the same code.
+  \item The destructor frees every chain. Copying is deleted so no node is freed twice.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+the resize threshold.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{After inserting key \#} & \textbf{count} & \textbf{buckets} & \textbf{count$\cdot$4 > buckets$\cdot$3 ?} \\
+\hline
+12 & 12 & 16 & 48 > 48 $\rightarrow$ no \\
+13 & 13 & 16 $\rightarrow$ \textbf{32} & 52 > 48 $\rightarrow$ yes, rehash \\
+update key 12 & 13 & 32 & (update never resizes) \\
+\hline
+\end{tabularx}
+\end{center}
+After the rehash, key 5 might move from bucket 5 to bucket 21. \code{get(\allowbreak{}5)} must still find it, which is why you re-insert instead of copying by index.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(1) average for put/get/remove. O(n) worst case when every key collides (bad-hash mode). A resize is O(n) but doubles the size, so it's O(1) amortized. Memory O(n + buckets).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Copying old bucket i to new bucket i on resize: lookups then miss keys whose bucket changed. This is the classic bug.
+  \item Updating an existing key must not change size or trigger a resize.
+  \item \code{remove} never shrinks the table.
+  \item Negative keys: casting to \code{uint64\_\allowbreak{}t} before hashing avoids a negative \code{\%} result.
+  \item Removing the head of a chain (easy to break with a "previous node" pointer).
+  \item Memory: free the nodes in the destructor. \code{HashMap(\allowbreak{}true)} must still be correct with every key in one chain.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Chaining vs open addressing?* Open addressing (linear probing) is more cache-friendly with no per-node allocation, but it needs a lower load factor. Deletion is harder because you need tombstones, or back-shifting with linear probing; otherwise a probe chain breaks.
+  \item *Hash function choice?* \code{key \% n} with a power-of-two n uses only the low bits, so patterned keys (multiples of 1024) collide. Mix the bits first (splitmix/murmur finalizer) or use a prime bucket count.
+  \item *Worst case O(n) per lookup?* Turn long chains into balanced trees (Java 8 does this) or use a randomised/keyed hash so attackers can't force collisions.
+  \item *Generic keys?* Template on \code{K,\allowbreak{} V,\allowbreak{} Hash =\allowbreak{} std::hash<\allowbreak{}K>\allowbreak{},\allowbreak{} Eq =\allowbreak{} std::equal\_\allowbreak{}to<\allowbreak{}K>\allowbreak{}}. Everything else stays the same.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a09\_hashmap.cpp}):
+\begin{cppsolution}
+// Reference solution for A09. Spoilers.
+//
+// Key ideas:
+//   1. Storage = vector of buckets; each bucket is a singly linked list of
+//      (key, value) nodes. bucket index = hash(key) % number of buckets.
+//   2. put: walk the key's bucket. Found -> overwrite the value (no resize).
+//      Not found -> add a node at the head of the list, size++, then check the load.
+//   3. Resize when size > 0.75 * buckets (written as size * 4 > buckets * 3 to stay
+//      in integers): double the bucket count and REHASH every node with the new
+//      modulus. Copying bucket i to new bucket i is the classic bug: a key's bucket
+//      depends on the bucket count.
+//   4. remove: walk with a pointer to the link (Node**), so removing the head,
+//      the middle or the tail of a chain is the same code.
+//   5. badHash mode sends every key to bucket 0, so all keys collide in one chain;
+//      the code above still works, just in O(n) per operation.
+//
+// Cost: O(1) average per operation, O(n) worst case (everything in one chain);
+//       resizing is O(n) but happens rarely, so it is O(1) amortized.
+#include <bits/stdc++.h>
+using namespace std;
+
+class HashMap {
+public:
+    explicit HashMap(bool badHash = false) : buckets(16, nullptr), badHash(badHash) {}
+
+    ~HashMap() {
+        for (Node* head : buckets) {
+            freeChain(head);
+        }
+    }
+
+    // owns raw pointers: forbid copies so a node is never freed twice
+    HashMap(const HashMap&) = delete;
+    HashMap& operator=(const HashMap&) = delete;
+
+    void put(long long key, long long value) {
+        size_t b = bucketOf(key, buckets.size());
+        for (Node* node = buckets[b]; node != nullptr; node = node->next) {
+            if (node->key == key) {
+                node->value = value;  // update: size unchanged, no resize
+                return;
+            }
+        }
+        buckets[b] = new Node{key, value, buckets[b]};  // insert at the head
+        count++;
+        if (count * 4 > buckets.size() * 3) {  // idea 3: load factor > 0.75
+            rehash(buckets.size() * 2);
+        }
+    }
+
+    optional<long long> get(long long key) const {
+        size_t b = bucketOf(key, buckets.size());
+        for (Node* node = buckets[b]; node != nullptr; node = node->next) {
+            if (node->key == key) {
+                return node->value;
+            }
+        }
+        return nullopt;
+    }
+
+    bool remove(long long key) {
+        // idea 4: `link` points at the pointer that points at the current node
+        Node** link = &buckets[bucketOf(key, buckets.size())];
+        while (*link != nullptr) {
+            Node* node = *link;
+            if (node->key == key) {
+                *link = node->next;  // unlink
+                delete node;
+                count--;
+                return true;
+            }
+            link = &node->next;
+        }
+        return false;
+    }
+
+    size_t size() const { return count; }
+
+    size_t bucketCount() const { return buckets.size(); }
+
+private:
+    struct Node {
+        long long key;
+        long long value;
+        Node* next;
+    };
+
+    vector<Node*> buckets;  // buckets[i] = head of chain i (nullptr if empty)
+    size_t count = 0;
+    bool badHash;
+
+    size_t bucketOf(long long key, size_t numBuckets) const {
+        if (badHash) {
+            return 0;  // idea 5
+        }
+        // splitmix64 mixing: spreads nearby or patterned keys (e.g. multiples of 2^20)
+        // over all buckets instead of piling them into a few
+        uint64_t x = (uint64_t)key + 0x9e3779b97f4a7c15ULL;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+        x ^= x >> 31;
+        return x % numBuckets;
+    }
+
+    void rehash(size_t newCount) {
+        vector<Node*> newBuckets(newCount, nullptr);
+        for (Node* node : buckets) {
+            while (node != nullptr) {
+                Node* next = node->next;
+                size_t b = bucketOf(node->key, newCount);  // recompute with the NEW size
+                node->next = newBuckets[b];                // move the node, no copy
+                newBuckets[b] = node;
+                node = next;
+            }
+        }
+        buckets.swap(newBuckets);
+    }
+
+    static void freeChain(Node* node) {
+        while (node != nullptr) {
+            Node* next = node->next;
+            delete node;
+            node = next;
+        }
+    }
+};
+\end{cppsolution}
+
+\end{document}

@@ -1,0 +1,168 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C26. Correct Brackets (insert one bracket)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c26\_correct\_brackets.cpp}}
+
+\begin{problem*}
+Count the ways to insert a single '(' or ')' at any position of string s so the result is a valid bracket sequence.
+
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item Count (position, char) pairs: position in 0..n, char in '(' / ')'.
+  \item Pairs that produce the same resulting string still count separately.
+  \item s contains only '(' and ')'. Empty s -> 0.
+  \item n up to 1e6.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then (if n > 0) the string s of length n.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the count.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+0 <= n <= 1e6, sum of n <= 2e6, s contains only '(' and ')'.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Count the (position, bracket) pairs where inserting one \code{(\allowbreak{}} or \code{)} into \code{s} makes a valid bracket sequence.
+
+\begin{keyidea}
+Use prefix balances (\code{+1} for \code{(\allowbreak{}}, \code{$-$1} for \code{)}). Valid = all balances $\ge$ 0 and final = 0. One insertion changes the final balance by $\pm$1, so the original total must be $-$1 (insert \code{(\allowbreak{}}) or +1 (insert \code{)}). Inserting at p leaves the prefix alone and shifts every balance from p on by the inserted bracket, so check the prefix directly and the suffix with a suffix-minimum array.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{balance[\allowbreak{}i]} = balance after the first i characters (\code{balance[\allowbreak{}0] =\allowbreak{} 0}).
+  \item \code{total =\allowbreak{} balance[\allowbreak{}n]}; if it's not $\pm$1, return 0. \code{shift =\allowbreak{} +1} if total is $-$1 (insert \code{(\allowbreak{}}), else $-$1 (insert \code{)}).
+  \item \code{minFrom[\allowbreak{}p] =\allowbreak{} min(\allowbreak{}balance[\allowbreak{}p.\allowbreak{}.\allowbreak{}n])}, built right to left.
+  \item For p = 0..n: if \code{balance[\allowbreak{}p] <\allowbreak{} 0}, stop (the untouched prefix is already broken, and it stays broken for larger p). Otherwise position p works iff \code{minFrom[\allowbreak{}p] + shift $\ge$ 0}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{"(\allowbreak{}(\allowbreak{})"} $\rightarrow$ balance = \code{[\allowbreak{}0,\allowbreak{} 1,\allowbreak{} 2,\allowbreak{} 1]}, total = +1, so insert \code{)} (shift $-$1). minFrom = \code{[\allowbreak{}0,\allowbreak{} 1,\allowbreak{} 1,\allowbreak{} 1]}.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{p} & \textbf{prefix ok?} & \textbf{minFrom[p] $-$ 1} & \textbf{counts?} & \textbf{result} \\
+\hline
+0 & yes & $-$1 & no & \code{)(\allowbreak{}(\allowbreak{})} \\
+1 & yes & 0 & yes & \code{(\allowbreak{})(\allowbreak{})} \\
+2 & yes & 0 & yes & \code{(\allowbreak{}(\allowbreak{}))} \\
+3 & yes & 0 & yes & \code{(\allowbreak{}(\allowbreak{}))} \\
+\hline
+\end{tabularx}
+\end{center}
+Answer \textbf{3}. Positions 2 and 3 give the same string but count separately. The prompt example \code{"(\allowbreak{}(\allowbreak{}))"} has total 0, so the answer is 0.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n) time, O(n) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Empty string $\rightarrow$ 0 (total is 0).
+  \item Count positions, not distinct strings.
+  \item n up to 1e6: no O(n$^2$) "try every insertion and re-validate".
+  \item The prefix check is \code{balance[\allowbreak{}j] $\ge$ 0} for j $\le$ p (before the shift), and the suffix check includes \code{balance[\allowbreak{}p]} itself.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Could it be O(1) space?* Yes: compute the suffix minimum on the fly by scanning right to left and counting from the end, with a separate prefix-validity pass.
+  \item *What about deleting one bracket instead?* Same idea, mirrored: the total must be $\pm$1 and the shift is applied after the deleted position.
+  \item *Several bracket types?* Balances no longer work; you'd need a stack, and counting insertions gets much harder.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c26\_correct\_brackets.cpp}):
+\begin{cppsolution}
+// Reference solution for C26 (Correct Brackets). Spoilers.
+//
+// Key ideas:
+//   1. balance[i] = (#'(' - #')') in the first i characters. A sequence is valid iff
+//      every balance >= 0 and the final balance is 0.
+//   2. Inserting one bracket changes the final balance by +-1, so the original total must
+//      be -1 (insert '(') or +1 (insert ')'). Anything else -> 0 ways.
+//   3. Inserting at position p leaves balance[0..p] unchanged and shifts balance[p..n] by
+//      +1 for '(' or -1 for ')'. So position p works iff
+//        - balance[j] >= 0 for all j <= p           (prefix check, scan left to right)
+//        - min(balance[p..n]) + shift >= 0          (suffix min array)
+//
+// Complexity: O(n) time, O(n) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+int countInsertions(const string& s) {
+    int n = s.size();
+
+    // balance[i] = balance after the first i characters
+    vector<int> balance(n + 1, 0);
+    for (int i = 0; i < n; i++) {
+        balance[i + 1] = balance[i] + (s[i] == '(' ? 1 : -1);
+    }
+
+    int total = balance[n];
+    if (total != 1 && total != -1) {
+        return 0;
+    }
+    // total == -1: we must insert '(' (shift +1); total == +1: insert ')' (shift -1)
+    int shift = (total == -1) ? 1 : -1;
+
+    // minFrom[p] = min(balance[p], balance[p+1], ..., balance[n])
+    vector<int> minFrom(n + 2, INT_MAX);
+    for (int p = n; p >= 0; p--) {
+        minFrom[p] = min(minFrom[p + 1], balance[p]);
+    }
+
+    int ways = 0;
+    for (int p = 0; p <= n; p++) {
+        // the prefix before the insertion is untouched, so it must already be >= 0;
+        // once it dips below 0, no later position can work either
+        if (balance[p] < 0) {
+            break;
+        }
+        if (minFrom[p] + shift >= 0) {
+            ways++;
+        }
+    }
+    return ways;
+}
+\end{cppsolution}
+
+\end{document}

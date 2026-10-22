@@ -1,0 +1,198 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A05. Orderbook (backlog of orders)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a05\_orderbook.cpp}}
+
+\begin{problem*}
+orders[i] = [price, amount, type] (type 0 = buy, 1 = sell), processed in order.
+\begin{itemize}
+  \item A buy order is matched against the lowest-priced sell in the backlog while that sell's price <= the buy price.
+  \item A sell order is matched against the highest-priced buy in the backlog while that buy's price >= the sell price.
+  \item Matching removes min(amounts) from both sides. Any unmatched remainder of the incoming order joins the backlog. Return the total amount left in the backlog, modulo 1e9+7.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then n lines "price amount type".
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the answer.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+0 <= n <= 1e5, sum of n <= 2e5, 1 <= price, amount <= 1e9.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Process buy/sell orders in sequence, matching crossing prices, and return the total amount left in the backlog (mod 1e9+7).
+
+\begin{keyidea}
+Max-heap of buys, min-heap of sells. An incoming order trades against the best opposite order while the prices cross, then any remainder rests in its own heap.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{buys} = max-heap on price, \code{sells} = min-heap on price; entries are \code{(\allowbreak{}price,\allowbreak{} amount)}.
+  \item Buy order: while amount > 0 and best sell price <= buy price, pop it, trade \code{min(\allowbreak{}amounts)}, push the sell's remainder back if it isn't used up (\code{buyFromSells}; a sell order uses \code{sellToBuys} the same way).
+  \item Sell order: same, against the best buy while best buy price >= sell price.
+  \item Push whatever is left of the incoming order into its own heap.
+  \item Sum all remaining amounts, taking \code{\% MOD} as you add.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+orders = \code{[\allowbreak{}[\allowbreak{}10,\allowbreak{}5,\allowbreak{}buy],\allowbreak{}[\allowbreak{}15,\allowbreak{}2,\allowbreak{}sell],\allowbreak{}[\allowbreak{}25,\allowbreak{}1,\allowbreak{}sell],\allowbreak{}[\allowbreak{}30,\allowbreak{}4,\allowbreak{}buy]]}
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Order} & \textbf{What happens} & \textbf{Buys} & \textbf{Sells} \\
+\hline
+buy 5 @10 & no sells & (10,5) & --- \\
+sell 2 @15 & best buy 10 < 15, no cross & (10,5) & (15,2) \\
+sell 1 @25 & no cross & (10,5) & (15,2),(25,1) \\
+buy 4 @30 & eats 2 @15, then 1 @25, 1 left rests & (30,1),(10,5) & --- \\
+\hline
+\end{tabularx}
+\end{center}
+Backlog = 1 + 5 = \textbf{6}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n log n) time, O(n) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Amounts up to 1e9 and add up: use \code{long long}; mod only when summing.
+  \item Crossing includes equality (\code{<\allowbreak{}=\allowbreak{}} for buys, \code{>\allowbreak{}=\allowbreak{}} for sells).
+  \item A partly used resting order must be pushed back with its remainder.
+  \item An incoming order may sweep many price levels.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why heaps?* We only ever need the best price on each side, in O(log n).
+  \item *Time priority at the same price?* Add a sequence number as a tiebreak in the heap entry (or use \code{map<\allowbreak{}price,\allowbreak{} deque<\allowbreak{}order>\allowbreak{}>\allowbreak{}}).
+  \item *Cancel an order?* Switch to \code{map<\allowbreak{}price,\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}>\allowbreak{}} with an id $\rightarrow$ location index, or lazy deletion in the heap.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a05\_orderbook.cpp}):
+\begin{cppsolution}
+// Reference solution for A05 (Orderbook). Spoilers.
+//
+// Key ideas:
+//   1. Keep the backlog as two heaps: buys as a MAX-heap on price (best buy = highest),
+//      sells as a MIN-heap on price (best sell = lowest). Each entry is (price, amount).
+//   2. An incoming order eats the best opposite order while the prices cross
+//      (buy: best sell <= buy price; sell: best buy >= sell price). Take min(amounts);
+//      if the resting order is only partly used, push its remainder back.
+//   3. Whatever is left of the incoming order rests in its own heap.
+//   4. Amounts go up to 1e9 and add up, so use long long and take the modulo only at the end.
+//
+// Complexity: O(n log n) time (each order is pushed/popped O(1) amortised times), O(n) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+using Entry = pair<int, long long>;  // (price, amount)
+using BuyBook = priority_queue<Entry>;                                 // highest price on top
+using SellBook = priority_queue<Entry, vector<Entry>, greater<Entry>>;  // lowest price on top
+
+// Trade `amount` with one resting order of `available`; returns how much traded.
+long long tradeWith(long long& amount, long long available) {
+    long long traded = min(available, amount);
+    amount -= traded;
+    return traded;
+}
+
+// Incoming BUY at `price`: eat the cheapest sells while they cost <= price.
+// Returns the amount still unfilled.
+long long buyFromSells(SellBook& sells, int price, long long amount) {
+    while (amount > 0 && !sells.empty() && sells.top().first <= price) {
+        auto [sellPrice, available] = sells.top();
+        sells.pop();
+        long long traded = tradeWith(amount, available);
+        if (available > traded) {
+            sells.push({sellPrice, available - traded});  // resting sell partly filled
+        }
+    }
+    return amount;
+}
+
+// Incoming SELL at `price`: eat the highest buys while they pay >= price.
+// Returns the amount still unfilled.
+long long sellToBuys(BuyBook& buys, int price, long long amount) {
+    while (amount > 0 && !buys.empty() && buys.top().first >= price) {
+        auto [buyPrice, available] = buys.top();
+        buys.pop();
+        long long traded = tradeWith(amount, available);
+        if (available > traded) {
+            buys.push({buyPrice, available - traded});  // resting buy partly filled
+        }
+    }
+    return amount;
+}
+
+// Sum of all amounts left in a book, modulo 1e9+7 (empties the book).
+template <class Book>
+long long totalAmount(Book& book) {
+    const long long MOD = 1000000007;
+    long long total = 0;
+    while (!book.empty()) {
+        total = (total + book.top().second) % MOD;
+        book.pop();
+    }
+    return total;
+}
+
+int getNumberOfBacklogOrders(const vector<vector<int>>& orders) {
+    BuyBook buys;
+    SellBook sells;
+    for (const auto& order : orders) {
+        int price = order[0];
+        long long amount = order[1];
+        bool isBuy = order[2] == 0;
+        if (isBuy) {
+            long long left = buyFromSells(sells, price, amount);
+            if (left > 0) buys.push({price, left});
+        } else {
+            long long left = sellToBuys(buys, price, amount);
+            if (left > 0) sells.push({price, left});
+        }
+    }
+    return (int)((totalAmount(buys) + totalAmount(sells)) % 1000000007);
+}
+\end{cppsolution}
+
+\end{document}

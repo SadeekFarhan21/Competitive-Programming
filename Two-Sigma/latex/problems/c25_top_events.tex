@@ -1,0 +1,168 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C25. Top Events (top-K stream)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/c25\_top\_events.cpp}}
+
+\begin{problem*}
+Consume a stream of (EventKey, EventCount) pairs and return the top-K keys on demand. K is fixed up front.
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item consume(key, count): `count` is the key's NEW ABSOLUTE count (not an increment). For a given key, counts never decrease (the same count may be repeated).
+  \item getTopK(): the min(K, \#distinct keys) keys ordered by count descending, ties broken by key ascending (std::string comparison).
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+1 < K <= 100; up to 1.2e5 consume calls interleaved with up to 2e4 getTopK calls; up to 1e5 distinct keys; counts up to 1e18.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+first line is K; then one command per line until end of input:
+CONSUME <key> <count>
+TOP                 -> prints getTopK() space-separated, or EMPTY
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per TOP command.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Receive \code{(\allowbreak{}key,\allowbreak{} newAbsoluteCount)} updates and, on demand, return the K keys with the highest counts (ties broken by key ascending).
+
+\begin{keyidea}
+An ordered \code{set} of \code{(\allowbreak{}-\allowbreak{}count,\allowbreak{} key)} is a priority queue you can update: erase the old pair, insert the new one. The negation makes the set's natural order "count descending, then key ascending", which is exactly the required order.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{counts}: hash map key $\rightarrow$ current count. You need it to find the old pair to erase.
+  \item \code{consume(\allowbreak{}key,\allowbreak{} c)}: if the key exists, erase \code{(\allowbreak{}-\allowbreak{}old,\allowbreak{} key)} from \code{ranked} and set \code{counts[\allowbreak{}key] =\allowbreak{} c}. Otherwise just record it. Then insert \code{(\allowbreak{}-\allowbreak{}c,\allowbreak{} key)}.
+  \item \code{getTopK(\allowbreak{})}: walk \code{ranked} from the beginning and take up to K keys.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+K = 2.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Call} & \textbf{ranked after} \\
+\hline
+a 5 & (-5,a) \\
+b 7 & (-7,b) (-5,a) \\
+c 5 & (-7,b) (-5,a) (-5,c) \\
+TOP & \textbf{b a} (a beats c on the tie) \\
+c 9 & (-9,c) (-7,b) (-5,a) (old (-5,c) erased) \\
+TOP & \textbf{c b} \\
+\hline
+\end{tabularx}
+\end{center}
+\end{example*}
+
+\noindent\textbf{Complexity.} consume O(log n). getTopK O(K). Memory O(distinct keys).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item The count is the new absolute value, not an increment, so replace it instead of adding to it.
+  \item Forgetting to erase the old pair leaves duplicate keys in the top-K.
+  \item Fewer than K distinct keys $\rightarrow$ return all of them.
+  \item Counts go up to 1e18, so use \code{long long}. \code{-\allowbreak{}count} is still safe.
+  \item Ties are broken by \code{std::string} order, so \code{"B" <\allowbreak{} "a"}.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why not a heap?* A heap can't update or delete an arbitrary entry. You'd need lazy deletion, and stale entries would pile up.
+  \item *Increments instead of absolute counts?* Same structure: read the old count from \code{counts}, add to it, then erase and insert.
+  \item *Top-K queried far more often than updates?* Cache the answer and invalidate it only when an update touches the current top K or beats the K-th count.
+  \item *Huge key space?* Use an approximate count-min sketch plus a small heap of heavy hitters.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c25\_top\_events.cpp}):
+\begin{cppsolution}
+// Reference solution for C25. Spoilers.
+//
+// Key ideas:
+//   1. `count` is the key's new ABSOLUTE count, so consume() replaces, never adds.
+//   2. Keep two structures in sync:
+//        counts : key -> current count            (to find a key's old entry)
+//        ranked : ordered set of (-count, key)    (best first)
+//      Storing -count makes the set's natural order "count desc, then key asc",
+//      which is exactly the required tie-break.
+//   3. Update = erase the old (-oldCount, key) pair, insert the new one.
+//      A set works as a priority queue that supports updates.
+//   4. getTopK walks the first K entries of the set.
+//
+// Cost: consume O(log n); getTopK O(K); memory O(distinct keys).
+#include <bits/stdc++.h>
+using namespace std;
+
+class TopKEvents {
+public:
+    explicit TopKEvents(int k) : K(k) {}
+
+    void consume(const string& key, long long count) {
+        auto existing = counts.find(key);
+        if (existing != counts.end()) {
+            ranked.erase({-existing->second, key});  // idea 3: remove the stale entry first
+            existing->second = count;
+        } else {
+            counts[key] = count;
+        }
+        ranked.insert({-count, key});
+    }
+
+    vector<string> getTopK() const {
+        vector<string> top;
+        for (const auto& [negCount, key] : ranked) {
+            if ((int)top.size() == K) {
+                break;
+            }
+            top.push_back(key);
+        }
+        return top;
+    }
+
+private:
+    int K;
+    unordered_map<string, long long> counts;  // key -> current count
+    set<pair<long long, string>> ranked;      // (-count, key): highest count first, then key asc
+};
+\end{cppsolution}
+
+\end{document}

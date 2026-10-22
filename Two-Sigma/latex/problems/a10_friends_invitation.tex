@@ -1,0 +1,191 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A10. Friends Invitation}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a10\_friends\_invitation.cpp}}
+
+\begin{problem*}
+Given pairs of friends who dislike each other, return the maximum number of friends you can invite with no conflicts.
+
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+[(1,2),(2,3),(3,4)] -> 2.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item People = distinct ids that appear in the pairs (ids can be any int).
+  \item Return the largest number of people you can invite such that no invited pair appears in conflicts. Empty input -> 0.
+  \item Duplicate and reversed pairs may appear.
+  \item At most 30 distinct people per call.
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: m, then m lines "a b" (a conflicting pair).
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+one line per test case with the answer.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+0 <= m <= 500, at most 30 distinct ids per test case, ids fit in int.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Given conflicting pairs, invite as many people as possible with no conflicting pair both invited (at most 30 people).
+
+\begin{keyidea}
+This is the maximum independent set problem, which is NP-hard in general, but 30 people is small enough to search. Store each person's conflicts as a bitmask and recurse on \code{alive} (people not yet decided). A person with $\le$ 1 alive conflicts can always be taken. Otherwise branch on the person with the most conflicts: either skip them, or take them and delete their neighbours.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Compress ids to \code{0.\allowbreak{}.\allowbreak{}n$-$1} in order of first appearance.
+  \item \code{adj[\allowbreak{}u] |=\allowbreak{} bit(\allowbreak{}v)} and \code{adj[\allowbreak{}v] |=\allowbreak{} bit(\allowbreak{}u)} for each pair. Ignore \code{(\allowbreak{}a,\allowbreak{} a)}.
+  \item \code{largestIndependentSet(\allowbreak{}alive)}:
+\begin{itemize}
+  \item if \code{alive} is empty, return 0;
+  \item scan alive people; if someone has degree $\le$ 1 among alive, return \code{1 + solve(\allowbreak{}alive $-$ them $-$ their neighbour)};
+  \item otherwise pick the max-degree person v and return \code{max(\allowbreak{}solve(\allowbreak{}alive $-$ v),\allowbreak{} 1 + solve(\allowbreak{}alive $-$ v $-$ adj[\allowbreak{}v]))}.
+\end{itemize}
+  \item Start with \code{alive =\allowbreak{} everyone}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{(\allowbreak{}1,\allowbreak{}2),\allowbreak{} (\allowbreak{}2,\allowbreak{}3),\allowbreak{} (\allowbreak{}3,\allowbreak{}4)} is the path 1--2--3--4 (ids 0..3).
+
+\begin{itemize}
+  \item alive = \{1,2,3,4\}: person 1 has degree 1 $\rightarrow$ take 1, remove 1 and 2.
+  \item alive = \{3,4\}: person 3 has degree 1 $\rightarrow$ take 3, remove 3 and 4.
+  \item alive = \{\} $\rightarrow$ stop. Answer \textbf{2} (invite 1 and 3).
+\end{itemize}
+\end{example*}
+
+\noindent\textbf{Complexity.} exponential in the worst case, but the degree $\le$ 1 rule and high-degree branching keep it fast for n $\le$ 30. O(n) recursion depth.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item People are only the ids that appear in pairs; empty input $\rightarrow$ 0.
+  \item Ids can be any int, including negative $\rightarrow$ compress with a map.
+  \item Duplicate or reversed pairs are fine with OR-ing bits.
+  \item Use 64-bit masks (\code{1ULL <\allowbreak{}<\allowbreak{} v}), not \code{1 <\allowbreak{}<\allowbreak{} v}.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why is taking a degree-$\le$1 vertex safe?* Any optimal set containing its neighbour can swap the neighbour for it without breaking anything.
+  \item *If the graph is a tree?* A simple take/skip tree DP in O(n) (see B14).
+  \item *Bipartite graph?* MIS = n $-$ maximum matching (K\H{o}nig's theorem).
+  \item *n = 100?* Exact is hopeless in general; use heuristics or branch-and-bound with good bounds.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a10\_friends\_invitation.cpp}):
+\begin{cppsolution}
+// Reference solution for A10 (Friends Invitation). Spoilers.
+//
+// Key ideas:
+//   1. People are nodes, conflicts are edges; we want a MAXIMUM INDEPENDENT SET.
+//      That is NP-hard in general, but there are at most 30 people, so search is fine.
+//   2. Represent a set of people as a 64-bit mask. adj[v] = mask of v's conflicts.
+//      The search works on `alive` = people not yet decided.
+//   3. A person with <= 1 alive conflicts can always be taken (taking them is never worse
+//      than taking their single neighbour). Otherwise branch on the person with the MOST
+//      conflicts: either skip them, or take them and remove all their conflicts.
+//      Branching on high degree removes many people per step, keeping the search small.
+//
+// Complexity: exponential in the worst case, but fast for n <= 30 thanks to the pruning.
+#include <bits/stdc++.h>
+using namespace std;
+
+static uint64_t bit(int v) { return 1ULL << v; }
+
+static int largestIndependentSet(uint64_t alive, const vector<uint64_t>& adj) {
+    if (alive == 0) {
+        return 0;
+    }
+
+    int branchVertex = -1, branchDegree = -1;
+    for (int v = 0; v < 64; v++) {
+        if (!(alive & bit(v))) continue;
+        int degree = popcount(adj[v] & alive);  // conflicts among the undecided
+
+        if (degree <= 1) {
+            // safe greedy choice: take v, drop v and its (at most one) neighbour
+            return 1 + largestIndependentSet(alive & ~bit(v) & ~adj[v], adj);
+        }
+        if (degree > branchDegree) {
+            branchDegree = degree;
+            branchVertex = v;
+        }
+    }
+
+    int v = branchVertex;
+    int skipV = largestIndependentSet(alive & ~bit(v), adj);
+    int takeV = 1 + largestIndependentSet(alive & ~bit(v) & ~adj[v], adj);
+    return max(skipV, takeV);
+}
+
+// compress arbitrary int ids to 0..n-1, in order of first appearance
+void addPerson(map<int, int>& index, int person) {
+    if (!index.count(person)) {
+        int next = index.size();
+        index[person] = next;
+    }
+}
+
+int maxInvite(const vector<pair<int, int>>& conflicts) {
+    map<int, int> index;
+    for (const auto& [a, b] : conflicts) {
+        addPerson(index, a);
+        addPerson(index, b);
+    }
+
+    int n = index.size();
+    vector<uint64_t> adj(n, 0);
+    for (const auto& [a, b] : conflicts) {
+        int u = index[a], v = index[b];
+        if (u != v) {  // ignore (a, a): it is not a conflict between two people
+            adj[u] |= bit(v);
+            adj[v] |= bit(u);
+        }
+    }
+
+    uint64_t everyone = (n == 64) ? ~0ULL : (bit(n) - 1);
+    return largestIndependentSet(everyone, adj);
+}
+\end{cppsolution}
+
+\end{document}

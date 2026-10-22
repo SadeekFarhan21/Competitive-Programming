@@ -1,0 +1,234 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{A12. Data Compression}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Most asked \quad$\cdot$\quad difficulty $\star$$\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/a12\_data\_compression.cpp}}
+
+\begin{problem*}
+Implement encode(string) returning a string of '0'/'1' characters and decode(string) returning the original string. Calls come in the order encode(A), decode(A'), encode(B), decode(B'), ... where A' is the output of encode(A).
+
+\par\smallskip\noindent\textbf{Rules.}\par
+\begin{itemize}
+  \item decode(encode(s)) == s for any bytes (including '\textbackslash{}0' and chars >= 128).
+  \item encode output contains only '0' and '1'.
+  \item Each character must be assigned a fixed bit string, and no character's bit string may be a prefix of another's. The encoded length must be the minimum possible among all such assignments for s.
+  \item With a single distinct character, each character costs exactly 1 bit.
+  \item encode("") == "" and decode("") == "".
+  \item decode() only ever receives the output of the most recent encode().
+\end{itemize}
+\par\smallskip\noindent\textbf{Constraints.}\par
+|s| <= 1e6.
+
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+Q, then Q commands:
+ENCODE s         s is a single token of printable, non-space characters
+ENCODEB n        followed by a line of n byte values (0..255); n may be 0
+DECODE           decodes the output of the most recent encode
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+per ENCODE/ENCODEB: "<encoded length> OK" (or "BAD" if the output has
+characters other than '0'/'1'); per DECODE: "MATCH" if it returned the
+original string, else "MISMATCH". The bit string itself is not printed,
+so any valid minimum-length code is accepted.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Implement \code{encode(\allowbreak{}s)} $\rightarrow$ a '0'/'1' string of minimum possible length using a prefix-free per-character code, and \code{decode} back to \code{s}.
+
+\begin{keyidea}
+Huffman coding. Repeatedly merge the two rarest nodes into a parent. Each character's code is its root-to-leaf path, which is prefix-free because only leaves hold characters, and it is provably the shortest total length.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Reset state. Empty input $\rightarrow$ \code{""}.
+  \item Count frequencies in \code{freq[\allowbreak{}256]}, indexed by \code{unsigned char} so bytes $\ge$ 128 and \code{'\textbackslash{}0'} work.
+  \item Push a leaf for each byte that appears into a min-heap of \code{(\allowbreak{}frequency,\allowbreak{} node index)}.
+  \item If there is only one leaf: create a dummy root with that leaf on the left, so its code is \code{"0"}.
+  \item Otherwise: pop two, create a parent (left = first, right = second) with the summed frequency, push it back, and repeat until one node is left (the root).
+  \item DFS from the root, building the path (\code{'0'} left, \code{'1'} right). At a leaf, store \code{codes[\allowbreak{}ch] =\allowbreak{} path}.
+  \item \code{encode} concatenates \code{codes[\allowbreak{}c]}. \code{decode} walks the tree bit by bit and resets to the root after each leaf.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{"aabbbc"}, so a:2, b:3, c:1 (leaves get indices a=0, b=1, c=2)
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Heap before} & \textbf{Pop} & \textbf{New node} \\
+\hline
+(1,c) (2,a) (3,b) & c, a & (3, n3) = \{left c, right a\} \\
+(3,b) (3,n3) & b, n3 & root = \{left b, right n3\} \\
+\hline
+\end{tabularx}
+\end{center}
+Codes: b = \code{0}, c = \code{10}, a = \code{11}. \code{encode(\allowbreak{}"aabbbc") =\allowbreak{} 11 11 0 0 0 10}, which is 9 bits, the minimum.
+\end{example*}
+
+\noindent\textbf{Complexity.} encode O(n + k log k) for k distinct bytes. decode O(number of bits). Space O(k) for the tree plus the output.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item \code{encode(\allowbreak{}"") =\allowbreak{}=\allowbreak{} ""} and \code{decode(\allowbreak{}"") =\allowbreak{}=\allowbreak{} ""}.
+  \item With a single distinct char, each copy costs exactly 1 bit. A one-node tree would otherwise give it an empty code.
+  \item Bytes \code{'\textbackslash{}0'} and $\ge$ 128: index by \code{unsigned char}, never by a signed \code{char}.
+  \item Clear the codebook between calls. \code{decode} uses the tree from the most recent \code{encode}.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Why is decoding unambiguous?* No code is a prefix of another, because characters sit only at leaves.
+  \item *Why is it optimal?* The two rarest symbols can always be siblings at the deepest level (exchange argument). Merging them and recursing keeps that optimal.
+  \item *How does decode know the tree?* In practice you send the frequency table or the code lengths (canonical Huffman) as a header.
+  \item *Deterministic output?* Fix a tie-break in the heap, e.g. \code{(\allowbreak{}freq,\allowbreak{} smallest char)}. That is b16.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/a12\_data\_compression.cpp}):
+\begin{cppsolution}
+// Reference solution for A12. Spoilers.
+//
+// Huffman coding. Key ideas:
+//   1. Count how often each byte appears. Every distinct byte is a leaf.
+//   2. Min-heap on frequency: pop the two rarest nodes, join them under a new parent
+//      whose frequency is their sum, push the parent back. Repeat until one node is left
+//      (the root). Rare bytes end up deep (long codes), common ones shallow (short codes).
+//   3. A byte's code = the path from the root to its leaf (left = '0', right = '1').
+//      No code is a prefix of another because only leaves carry bytes.
+//   4. Decode by walking the tree bit by bit; at a leaf, output its byte and restart at the root.
+//   5. Edge cases: "" -> "", and a single distinct byte gets the code "0" (a dummy root
+//      with that leaf as its left child), so every byte still costs exactly 1 bit.
+//
+// Cost: O(n + k log k) to encode with k distinct bytes, O(total bits) to decode.
+#include <bits/stdc++.h>
+using namespace std;
+
+class Codec {
+public:
+    string encode(const string& a) {
+        nodes.clear();
+        root = -1;
+        for (string& c : codes) c.clear();
+        if (a.empty()) {
+            return "";
+        }
+
+        // 1) frequencies (index by unsigned char so bytes >= 128 work)
+        long long freq[256] = {};
+        for (unsigned char c : a) freq[c]++;
+
+        // 2) min-heap of (frequency, node index)
+        priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> heap;
+        for (int c = 0; c < 256; c++) {
+            if (freq[c] > 0) {
+                nodes.push_back({(unsigned char)c, -1, -1});  // leaf
+                heap.push({freq[c], (int)nodes.size() - 1});
+            }
+        }
+
+        if (heap.size() == 1) {
+            // one distinct byte: dummy root, leaf on the left -> code "0"
+            nodes.push_back({0, heap.top().second, -1});
+            root = (int)nodes.size() - 1;
+        } else {
+            while (heap.size() > 1) {
+                auto [freqA, a1] = heap.top();
+                heap.pop();
+                auto [freqB, b1] = heap.top();
+                heap.pop();
+                nodes.push_back({0, a1, b1});  // internal node: left = a1, right = b1
+                heap.push({freqA + freqB, (int)nodes.size() - 1});
+            }
+            root = heap.top().second;
+        }
+
+        // 3) codebook, then concatenate the codes
+        string path;
+        buildCodes(root, path);
+        string out;
+        for (unsigned char c : a) out += codes[c];
+        return out;
+    }
+
+    string decode(const string& bits) {
+        string out;
+        int cur = root;
+        for (char b : bits) {
+            cur = (b == '0') ? nodes[cur].left : nodes[cur].right;
+            if (isLeaf(cur)) {
+                out += (char)nodes[cur].ch;
+                cur = root;  // start the next code from the top
+            }
+        }
+        return out;
+    }
+
+private:
+    struct Node {
+        unsigned char ch;  // only meaningful for leaves
+        int left, right;   // -1 if absent
+    };
+    vector<Node> nodes;
+    int root = -1;
+    string codes[256];
+
+    bool isLeaf(int u) const { return nodes[u].left == -1 && nodes[u].right == -1; }
+
+    // DFS from the root, recording the path; at a leaf the path is its code.
+    void buildCodes(int u, string& path) {
+        if (isLeaf(u)) {
+            codes[nodes[u].ch] = path;
+            return;
+        }
+        if (nodes[u].left != -1) {
+            path.push_back('0');
+            buildCodes(nodes[u].left, path);
+            path.pop_back();
+        }
+        if (nodes[u].right != -1) {
+            path.push_back('1');
+            buildCodes(nodes[u].right, path);
+            path.pop_back();
+        }
+    }
+};
+\end{cppsolution}
+
+\end{document}

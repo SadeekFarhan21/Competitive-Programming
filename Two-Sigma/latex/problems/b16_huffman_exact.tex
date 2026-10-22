@@ -1,0 +1,253 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{B16. Huffman Encode / Decode with exact tie-breaking (strict version of A12)}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Also reported \quad$\cdot$\quad difficulty $\star$$\star$ \quad$\cdot$\quad practice file \texttt{problems/b16\_huffman\_exact.cpp}}
+
+\begin{problem*}
+\begin{lstlisting}[style=plain]
+Build a binary code for each character from a frequency tree, then implement
+encode(s) and decode(bits). Unlike A12, the exact bit string is checked, so the
+tree must be built with exactly these rules:
+
+  1. Count the frequency of every distinct character in s. Each one is a leaf.
+  2. Every node has a key: a leaf's key is its character; an internal node's key is
+     the smallest character anywhere in its subtree.
+  3. Repeatedly remove the two smallest nodes by (frequency, key): first x, then y.
+     Make a parent with frequency x + y whose LEFT child is x (edge '0') and RIGHT
+     child is y (edge '1'). Put the parent back. Stop when one node is left.
+  4. A character's code is the edge labels on the path from the root to its leaf.
+  5. With exactly one distinct character, its code is "0". encode("") == "".
+  6. decode(bits) receives the output of the most recent encode and must use that tree.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+s = "aabbbc" -> frequencies a:2, b:3, c:1
+pop (1,c) and (2,a) -> parent (3, key a): left c = "0", right a = "1"
+pop (3,a-node) and (3,b) -> root: left a-node = "0", right b = "1"
+codes: c = "00", a = "01", b = "1"  ->  encode("aabbbc") = "010111100"
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T lines, each one string s (printable ASCII, no spaces, non-empty).
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+per string, two lines: encode(s), then "MATCH" if decode(encode(s)) == s,
+else "MISMATCH".
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+|s| <= 1e5, sum of |s| <= 2e5.
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Build a Huffman tree with fixed tie-break rules, encode a string to exact \code{0}/\code{1} bits, and decode it back.
+
+\begin{keyidea}
+A min-heap on \code{(\allowbreak{}frequency,\allowbreak{} key)}, where an internal node's key is the smallest character in its subtree. That pair fully decides which nodes merge and which side each goes on, so every bit is deterministic. The first node popped goes left (\code{0}).
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item Count the frequency of each byte. Each distinct byte becomes a leaf node, pushed as \code{(\allowbreak{}freq,\allowbreak{} char,\allowbreak{} index)}.
+  \item While more than one node is in the heap: pop x, then pop y. Create a parent with \code{freq =\allowbreak{} x + y}, \code{key =\allowbreak{} min(\allowbreak{}x.\allowbreak{}key,\allowbreak{} y.\allowbreak{}key)}, left = x and right = y. Push the parent.
+  \item The last node left is the root.
+  \item DFS from the root, appending \code{0} going left and \code{1} going right. At a leaf, the path is that character's code. If the root is itself a leaf (one distinct character), the code is \code{"0"}.
+  \item encode = concatenate the codes. decode = walk the tree bit by bit; at a leaf, output its character and restart from the root.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{"aabbbc"} $\rightarrow$ a:2, b:3, c:1
+
+\begin{center}\small\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Heap (freq,key)} & \textbf{Pop x} & \textbf{Pop y} & \textbf{New node} \\
+\hline
+(1,c) (2,a) (3,b) & (1,c) & (2,a) & (3,a): left c, right a \\
+(3,a)* (3,b) & (3,a)* & (3,b) & root: left = node*, right = b \\
+\hline
+\end{tabularx}
+\end{center}
+Codes: c = \code{00}, a = \code{01}, b = \code{1}. encode = \code{01 01 1 1 1 00} = \code{010111100}.
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n + k log k) to build, with k distinct characters (k $\le$ 256). Encode and decode are O(length of output).
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Empty string $\rightarrow$ \code{""}. \code{decode(\allowbreak{}"")} $\rightarrow$ \code{""}.
+  \item One distinct character: each copy is \code{"0"}, and decode turns every \code{0} back into that character. The tree walk can't handle this (the root is a leaf), so special-case it.
+  \item Ties: compare \code{(\allowbreak{}freq,\allowbreak{} key)}. An internal node's key is the min of its children's keys, not, say, its creation order.
+  \item Left/right: the first node popped goes on the \code{0} side.
+  \item Treat bytes as \code{unsigned char} so characters $\ge$ 128 don't index negatively.
+  \item \code{decode} uses the tree from the most recent \code{encode}.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item \textbf{Ask first:} what's the tie-break rule for equal frequencies, and which child gets 0? It decides the exact output, so clarify before coding.
+  \item *Why is decoding unambiguous?* Characters sit only at leaves, so no code is a prefix of another. The first leaf you reach is the only match.
+  \item *Why is Huffman optimal?* The two rarest symbols can always be siblings at the deepest level, and merging them reduces the problem to a smaller instance (greedy exchange argument).
+  \item *Shipping the code to a decoder?* Send the frequencies, or use canonical Huffman and send only the code lengths.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/b16\_huffman\_exact.cpp}):
+\begin{cppsolution}
+// Reference solution for B16. Spoilers.
+//
+// Key ideas:
+//   1. Count each character. Every distinct character is a leaf with key = itself.
+//   2. Min-heap ordered by (frequency, key). An internal node's key is the smallest
+//      character in its subtree, which is min(key of x, key of y). This pair is the
+//      whole tie-break rule, so the tree (and every bit) is deterministic.
+//   3. Pop x, then y. Parent = (x.freq + y.freq), left = x (edge '0'), right = y ('1').
+//      Push the parent back. Repeat until one node is left: that is the root.
+//   4. DFS from the root collecting '0'/'1' to get each character's code.
+//      Special case: one distinct character -> the root is a leaf -> its code is "0".
+//   5. Decode: walk from the root, '0' = left, '1' = right; at a leaf, output its
+//      character and jump back to the root. Works because no code is a prefix of another.
+//
+// Cost: build O(n + k log k) for k distinct chars; encode/decode O(output length).
+#include <bits/stdc++.h>
+using namespace std;
+
+class Huffman {
+public:
+    string encode(const string& s) {
+        reset();
+        if (s.empty()) {
+            return "";
+        }
+        buildTree(s);
+        string path;
+        assignCodes(root, path);
+
+        string bits;
+        for (unsigned char c : s) {
+            bits += code[c];
+        }
+        return bits;
+    }
+
+    string decode(const string& bits) {
+        string text;
+        if (root < 0) {
+            return text;  // nothing was encoded
+        }
+        if (isLeaf(root)) {
+            // idea 4: one distinct character, every '0' is one copy of it
+            return string(bits.size(), (char)nodes[root].key);
+        }
+        int at = root;
+        for (char b : bits) {
+            at = (b == '0') ? nodes[at].left : nodes[at].right;
+            if (isLeaf(at)) {
+                text += (char)nodes[at].key;
+                at = root;
+            }
+        }
+        return text;
+    }
+
+private:
+    struct Node {
+        long long freq;
+        unsigned char key;  // smallest character in this subtree
+        int left = -1;      // child indices into `nodes`; -1 means leaf
+        int right = -1;
+    };
+
+    vector<Node> nodes;  // nodes live in a vector, referenced by index
+    int root = -1;
+    string code[256];    // code[c] = bit string for byte c
+
+    bool isLeaf(int i) const { return nodes[i].left < 0; }
+
+    void reset() {
+        nodes.clear();
+        root = -1;
+        for (string& c : code) {
+            c.clear();
+        }
+    }
+
+    void buildTree(const string& s) {
+        long long freq[256] = {};
+        for (unsigned char c : s) {
+            freq[c]++;
+        }
+
+        // idea 2: (frequency, key, node index), smallest first
+        using Entry = tuple<long long, unsigned char, int>;
+        priority_queue<Entry, vector<Entry>, greater<Entry>> heap;
+        for (int c = 0; c < 256; c++) {
+            if (freq[c] > 0) {
+                nodes.push_back({freq[c], (unsigned char)c});
+                heap.push({freq[c], (unsigned char)c, (int)nodes.size() - 1});
+            }
+        }
+
+        // idea 3: merge the two smallest until one node is left
+        while (heap.size() > 1) {
+            auto [freqX, keyX, x] = heap.top();
+            heap.pop();
+            auto [freqY, keyY, y] = heap.top();
+            heap.pop();
+            unsigned char key = min(keyX, keyY);
+            nodes.push_back({freqX + freqY, key, x, y});  // x on the left = '0'
+            heap.push({freqX + freqY, key, (int)nodes.size() - 1});
+        }
+        root = get<2>(heap.top());
+    }
+
+    // idea 4: root-to-leaf path = code
+    void assignCodes(int at, string& path) {
+        if (isLeaf(at)) {
+            code[nodes[at].key] = path.empty() ? "0" : path;
+            return;
+        }
+        path.push_back('0');
+        assignCodes(nodes[at].left, path);
+        path.back() = '1';
+        assignCodes(nodes[at].right, path);
+        path.pop_back();
+    }
+};
+\end{cppsolution}
+
+\end{document}

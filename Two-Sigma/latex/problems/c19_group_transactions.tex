@@ -1,0 +1,144 @@
+\documentclass[11pt]{article}
+\usepackage{lindrew}
+% Compile with XeLaTeX.
+\usepackage{fontspec}
+\setsansfont{CMU Bright}[
+  UprightFont = CMU Bright Roman,
+  BoldFont = CMU Bright SemiBold,
+  ItalicFont = CMU Bright Oblique,
+  BoldItalicFont = CMU Bright SemiBoldOblique
+]
+\setmonofont[Scale=0.9,FakeBold=-0.1]{Geist Mono}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{listingsutf8}
+\lstset{extendedchars=true}
+% same look as cppcode, but allowed to break across pages for long solutions
+\newtcblisting{cppsolution}{
+  listing engine=listings,
+  listing only,
+  breakable,
+  colback=gray!10,
+  colframe=gray!50,
+  listing options={style=cppstyle,columns=fullflexible,keepspaces=true,morekeywords={size_t,int64_t,int32_t,uint64_t,optional,nullopt,deque,priority_queue}},
+  boxsep=0mm, arc=0pt, outer arc=0pt,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, boxrule=0pt,
+}
+\lstdefinestyle{plain}{basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible,keepspaces=true,
+  frame=none,xleftmargin=0pt,aboveskip=2pt,belowskip=2pt,extendedchars=true}
+\declaretheorem[style = thmbox, name = Key idea, numbered = no]{keyidea}
+\newcommand{\code}[1]{\texttt{#1}}
+\tolerance=2000
+\emergencystretch=3em
+
+\title{\textbf{C19. Group Transactions}}
+\author{Farhan Sadeek}
+\date{Last Updated: \today}
+\begin{document}
+\maketitle
+\noindent{\small\color{gray}Rest of the kit \quad$\cdot$\quad difficulty $\star$ \quad$\cdot$\quad practice file \texttt{problems/c19\_group\_transactions.cpp}}
+
+\begin{problem*}
+Group transactions by item name. Return strings "item count", sorted by count descending, then item name ascending.
+
+\par\smallskip\noindent\textbf{Example.}\par
+\begin{lstlisting}[style=plain]
+['notebook','notebook','mouse','keyboard','mouse']
+-> ['mouse 2','notebook 2','keyboard 1'].
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Rules the tests assume.}\par
+\begin{itemize}
+  \item Format is "name count" with a single space. Empty input -> \{\}.
+  \item Name comparison is plain std::string ordering (case-sensitive, 'B' < 'a').
+\end{itemize}
+\par\smallskip\noindent\textbf{Input.}\par
+\begin{lstlisting}[style=plain]
+T, then T test cases, each: n, then n item names (no whitespace in names).
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Output.}\par
+\begin{lstlisting}[style=plain]
+for each test case, the number of result lines k, then the k strings,
+one per line.
+\end{lstlisting}
+\par\smallskip\noindent\textbf{Constraints.}\par
+\begin{lstlisting}[style=plain]
+0 <= n <= 3e5, sum of n <= 3e5, at most 5e4 distinct names,
+names are 1..20 printable characters.
+\end{lstlisting}
+\end{problem*}
+
+\subsubsection*{How the solution works}
+\noindent\textbf{Problem in one line.} Count each item and return \code{"name count"} sorted by count descending, then name ascending.
+
+\begin{keyidea}
+Count with a hash map, copy into a vector, and sort with a two-key comparator.
+\end{keyidea}
+
+\noindent\textbf{Step by step.} \begin{enumerate}
+  \item \code{count[\allowbreak{}item]++} for every transaction.
+  \item Copy the map into a \code{vector<\allowbreak{}pair<\allowbreak{}string,\allowbreak{} int>\allowbreak{}>\allowbreak{}}.
+  \item Sort: higher count first; on equal count, smaller name first.
+  \item Build \code{name + " " + to\_\allowbreak{}string(\allowbreak{}count)}.
+\end{enumerate}
+
+\begin{example*}[Worked example]
+\code{notebook,\allowbreak{} notebook,\allowbreak{} mouse,\allowbreak{} keyboard,\allowbreak{} mouse} $\rightarrow$ counts notebook 2, mouse 2, keyboard 1 $\rightarrow$ sorted: **\code{mouse 2}, \code{notebook 2}, \code{keyboard 1}** (mouse before notebook on the tie).
+\end{example*}
+
+\noindent\textbf{Complexity.} O(n + k log k) time for n transactions and k distinct items, O(k) space.
+
+\noindent\textbf{Edge cases / traps.} \begin{itemize}
+  \item Empty input $\rightarrow$ empty result.
+  \item Names compare with plain \code{std::string} ordering, case-sensitive (\code{"B" <\allowbreak{} "a"}).
+  \item Exactly one space in the output.
+  \item You can't sort an \code{unordered\_\allowbreak{}map} directly: copy it to a vector first.
+\end{itemize}
+
+\noindent\textbf{If the interviewer asks.} \begin{itemize}
+  \item *Only the top k items?* A size-k heap gives O(n + k' log k), or use \code{partial\_\allowbreak{}sort}.
+  \item *Streaming input with live top-k?* A hash map plus an ordered \code{set<\allowbreak{}pair<\allowbreak{}$-$count,\allowbreak{} name>\allowbreak{}>\allowbreak{}}, updated on each event (see c25).
+  \item *Very large data?* Count in chunks or shards, then merge the counts.
+\end{itemize}
+
+\subsubsection*{Solution}
+Here is the reference solution in C++ (\texttt{solutions/c19\_group\_transactions.cpp}):
+\begin{cppsolution}
+// Reference solution for C19 (Group Transactions). Spoilers.
+//
+// Key ideas:
+//   1. Count each item with a hash map.
+//   2. Sort the (item, count) pairs: count descending, then name ascending.
+//   3. Format as "name count".
+//
+// Complexity: O(n + k log k) time for n transactions and k distinct items, O(k) space.
+#include <bits/stdc++.h>
+using namespace std;
+
+// more transactions first; on a tie, alphabetical
+bool byCountThenName(const pair<string, int>& a, const pair<string, int>& b) {
+    if (a.second != b.second) {
+        return a.second > b.second;
+    }
+    return a.first < b.first;
+}
+
+vector<string> groupTransactions(const vector<string>& transactions) {
+    unordered_map<string, int> count;
+    for (const string& item : transactions) {
+        count[item]++;
+    }
+
+    vector<pair<string, int>> items(count.begin(), count.end());
+    sort(items.begin(), items.end(), byCountThenName);
+
+    vector<string> result;
+    for (const auto& [name, c] : items) {
+        result.push_back(name + " " + to_string(c));
+    }
+    return result;
+}
+\end{cppsolution}
+
+\end{document}
