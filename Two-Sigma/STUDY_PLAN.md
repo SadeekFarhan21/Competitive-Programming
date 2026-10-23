@@ -16,6 +16,8 @@ Round 1: learn each problem. Read the key idea and the solution, close it, write
 Round 2: run `./new_round.sh a`, then solve the a problems again in the same order, from blank, with a timer and no notes.
 Then `./new_round.sh b` for the b problems. Targets: 15 min for a ★, 25 min for ★★, 35 min for ★★★.
 
+🔁 marks a problem to revisit before round 2.
+
 Take a 10-minute break between phases. Anything you miss in round 2 goes on a list for round 3.
 
 ## How to run the day
@@ -47,7 +49,7 @@ twice first.
 | 2 | **a13 Malloc** | ★★★ | Implicit free list inside `mem`: header `[capacity, isFree]`, next chunk = `h + 2 + mem[h]`. malloc = first fit, split only if leftover > 2. free = walk from 0 remembering the previous header, mark free, merge with the next chunk if it is free, then the previous one into this one. Exact addresses are tested, so follow the rules to the letter. |
 | 3 | **a02 Exchange Rate** | ★★ | n ≤ 10 and simple paths only → DFS with backtracking (`visited` on/off), multiply rates, keep the max. Check unknown names first (→ −1), then src == dst (→ 1.0). Know why Dijkstra/Bellman-Ford fail here: a product cycle > 1 is arbitrage, so "best" is unbounded without the simple-path rule. |
 | 4 | **a12 Data Compression** | ★★★ | Huffman coding: min-heap of (freq, node), merge the two smallest until one is left, assign 0/1 down the tree, decode by walking the tree. Edge cases: empty string, a single distinct character (give it the code `"0"`), and bytes like `'\0'` and ≥ 128. |
-| 5 | **a03 Friend Chain** | ★★ | Union-find, **one per company** (`unordered_map<company, DSU>`), DSU over a hash map since ids go up to 1e9. Per component track (size, product). Pick the largest size; on a tie, the largest product. |
+| 5 | **a03 Friend Chain** 🔁 | ★★ | Union-find, **one per company** (`unordered_map<company, DSU>`), DSU over a hash map since ids go up to 1e9. Per component track (size, product). Pick the largest size; on a tie, the largest product. |
 | 6 | **a11 Merge Stream** 🔥 | ★★★ | K-way merge. Decode each stream to absolute values as it arrives (keep the last absolute value per stream across calls). Keep a deque per stream and a min-heap of `(head timestamp, stream index)` holding **only the heads**. Output delta = value − last output value. Push a stream into the heap only when its deque goes from empty to non-empty. |
 | 7 | **a04 Map Equivalence** | ★★ | Label the regions of A and of B with flood fill (**iterative**, since 700×700 recursion can overflow the stack). Region r of A matches iff all its cells carry the same B label s **and** `size(r) == size(s)`. |
 | 8 | **a10 Friends Invitation** | ★★★ | Maximum independent set, ≤ 30 people → bitmask search. Store adjacency as `uint64_t` masks. Recurse on an `alive` mask: a vertex with degree ≤ 1 can always be taken greedily; otherwise branch on the max-degree vertex (skip it / take it and delete its neighbours). |
@@ -116,7 +118,7 @@ twice first.
 | a13 | | | | |
 | a02 | | | | |
 | a12 | | | | |
-| a03 | | | | |
+| a03 | | 🔁 revisit: solved (3016/3016), redo DSU with size + product kept in `unite` | | |
 | a11 | | | | |
 | a04 | | | | |
 | a10 | | | | |
