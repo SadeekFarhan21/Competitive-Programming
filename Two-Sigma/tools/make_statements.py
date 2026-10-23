@@ -3,7 +3,7 @@
 
   statements/src/<name>.md   statement source (format below)
   statements/pdf/<name>.pdf  one PDF per problem
-  statements/Two_Sigma_Statements.pdf  every problem, in study-plan order
+  statements/Two_Sigma_Statements.pdf  every problem, in order (a01..a13, b14..b17, c18..c29)
 
 Example outputs are never written by hand: each ```input block is run through the
 reference solution (solutions/ + the canonical driver), and its stdout is printed.
@@ -34,20 +34,6 @@ GROUPS = {"a": "Most asked", "b": "Also reported", "c": "Rest of the kit"}
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_cph import build_reference  # noqa: E402
-
-
-def study_order(names):
-    """a, then b, then c; inside a group alternate lowest and highest number left."""
-    out = []
-    for g in "abc":
-        group = sorted(n for n in names if n[0] == g)
-        lo, hi = 0, len(group) - 1
-        while lo <= hi:
-            out.append(group[lo])
-            if lo != hi:
-                out.append(group[hi])
-            lo, hi = lo + 1, hi - 1
-    return out
 
 
 def read_stars():
@@ -211,9 +197,8 @@ def run_reference(name, exe_cache, stdin):
 
 def problem_html(name, stars, exe_cache):
     title, sec = parse(name)
-    meta = f"{GROUPS[name[0]]} &nbsp;·&nbsp; difficulty {stars.get(name[:3], '')} &nbsp;·&nbsp; practice file <code>problems/{name}.cpp</code>"
-    parts = [f"<section class='problem'><div class='header'><div class='title'>{html.escape(title)}</div>"
-             f"<div class='meta'>{meta}</div></div>"]
+    parts = [f"<section class='problem'><div class='header'><div class='title'>{html.escape(title)} <span class='stars'>{stars.get(name[:3], '')}</span></div>"
+             f"</div>"]
     for key in ("Statement", "Input", "Output", "Constraints", "Interaction"):
         if key in sec:
             heading = "" if key == "Statement" else f"<div class='section-title'>{key}</div>"
@@ -249,7 +234,7 @@ body { font-family: "CMU Bright", Helvetica, Arial, sans-serif; font-size: 12.5p
 .problem:last-child { break-after: auto; }
 .header { text-align: center; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid #bbb; }
 .title { font-family: "CMU Bright", Helvetica, Arial, sans-serif; font-size: 19pt; font-weight: 600; }
-.meta { font-family: "CMU Bright", Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #555; margin-top: 4px; }
+.title .stars { font-size: 15pt; margin-left: 6px; vertical-align: 2px; }
 .section { margin-top: 14px; }
 .section-title { font-family: "CMU Bright", Helvetica, Arial, sans-serif; font-size: 12.5pt; font-weight: 600; margin-bottom: 4px; }
 p { margin: 0 0 8px; }
@@ -311,9 +296,9 @@ def pdf_pages(path):
 
 
 def book(order, titles, bodies, stars):
-    """Cover + contents on page 1; every problem starts on an even page (a blank page
+    """Cover + contents on page 1, page 2 blank; every problem starts on an odd (right-hand) page (a blank page
     follows any problem with an odd page count)."""
-    page_no, starts, parts = 2, {}, []
+    page_no, starts, parts = 3, {}, ["<div class='blank'></div>"]
     for n in order:
         starts[n] = page_no
         k = pdf_pages(os.path.join(PDF, n + ".pdf"))
@@ -330,7 +315,7 @@ def book(order, titles, bodies, stars):
         rows.append(f"<tr><td>{html.escape(titles[n])}</td><td>{stars.get(n[:3], '')}</td>"
                     f"<td class='pg'>{starts[n]}</td></tr>")
     cover = ("<section class='cover'><h1>Two Sigma Problems</h1>"
-             f"<div class='sub'>{len(order)} problems, in study-plan order</div>"
+             f"<div class='sub'>{len(order)} problems</div>"
              "<table><tr><th>Problem</th><th>Difficulty</th><th class='pg'>Page</th></tr>"
              + "".join(rows) + "</table></section>")
     return cover + "\n".join(parts), page_no - 1
@@ -354,7 +339,7 @@ def main():
         print(f"{n}: statements/pdf/{n}.pdf")
     if not prefixes:
         h = os.path.join(BUILD, "all.html")
-        body, expected = book(study_order(names), titles, bodies, stars)
+        body, expected = book(names, titles, bodies, stars)
         open(h, "w").write(page("Two Sigma Problems", body))
         out = os.path.join(KIT, "statements", "Two_Sigma_Statements.pdf")
         to_pdf(h, out)

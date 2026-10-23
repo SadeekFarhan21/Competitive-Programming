@@ -16,7 +16,7 @@ SOLUTIONS.md <- explanation of every solution: key idea, steps, worked example, 
 pdf/        <- Two_Sigma_Interview_Problems.pdf (all 29 in one book) + one PDF per problem
 latex/      <- self-contained LaTeX sources (book.tex, problems/*.tex); rebuild with python3 tools/make_pdfs.py
 statements/ <- printable Codeforces-style statements, no spoilers: pdf/<name>.pdf per problem and
-               Two_Sigma_Statements.pdf (all 29, study order, each problem on an even page);
+               Two_Sigma_Statements.pdf (all 29, study order, each problem on an odd page);
                rebuild with python3 tools/make_statements.py (sources in statements/src/)
 tests/      <- extra C++ harness tests (random stress vs brute force, sanitizers)
 gen/        <- testcase generators used to build the CPH-NG testcases
