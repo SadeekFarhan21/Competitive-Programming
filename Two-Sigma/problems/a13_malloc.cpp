@@ -29,6 +29,8 @@
 //           WRITE p len val      sets at(p) .. at(p+len-1) = val (inside a live payload)
 //           CHECK p len val      prints OK if all those cells still equal val, else CORRUPT
 // Output: one line per MALLOC and per CHECK.
+
+
 #include <bits/stdc++.h>
 using namespace std;
 

@@ -16,11 +16,79 @@
 // Constraints: 0 <= m <= 1e5, sum of m <= 1e5, 1 <= ids <= 1e9, 0 <= company <= 1e9,
 //              the answer fits in a signed 64-bit integer.
 #include <bits/stdc++.h>
+#include <unordered_map>
+#include <utility>
 using namespace std;
+#define ll long long
 
-long long friendChain(const vector<array<int, 3>>& edges) {
+pair<ll, ll> size_and_product(vector<ll> &v) {
+    ll product = 1;
+    ll size = 0;
+    for (int i = 0; i < v.size(); i++) {
+        product *= v[i];
+        size += 1;
+    }
+    return make_pair(size, product);
+}
+
+struct DSU {
+    unordered_map<int, int> parent;
+    int find(int a) {
+        if (!parent.count(a)) {
+            parent[a] = a;
+        }
+
+        while (a != parent[a]) {
+            parent[a] = parent[parent[a]];
+            a = parent[a];
+        }
+        return a;
+    }
+
+    void unite(int a, int b) {
+        a = find(a);
+        b = find(b);
+        parent[a] = b;
+    }
+};
+
+long long friendChain(const vector<array<int, 3>> &edges) {
     // your code here
-    return 0;
+    unordered_map<int, DSU> dsu_companies;
+    for (const auto &[from, to, company] : edges) {
+        dsu_companies[company].unite(from, to);
+    }
+
+    bool found = false;
+    ll best_size = 0, best_product = 0;
+    for (auto &[company, dsu] : dsu_companies) {
+        vector<ll> people;
+        for (auto [person, parent] : dsu.parent) {
+            people.push_back(person);
+        }
+
+        unordered_map<ll, pair<ll, ll>> size_and_product;
+        for (ll person : people) {
+            ll root = dsu.find(person);
+            auto it = size_and_product.find(root);
+            if (it == size_and_product.end()) {
+                size_and_product[root] = {1, person};
+            } else {
+                it->second.first += 1;
+                it->second.second *= person;
+            }
+        }
+
+        for (const auto &[root, info] : size_and_product) {
+            auto [size, product] = info;
+            if (!found || size > best_size || (size == best_size && product > best_product)) {
+                found = true;
+                best_size = size;
+                best_product = product;
+            }
+        }
+    }
+    return best_product;
 }
 
 // ===== I/O driver (do not edit) =====
@@ -34,7 +102,7 @@ int main() {
         int m;
         cin >> m;
         vector<array<int, 3>> edges(m);
-        for (auto& e : edges) {
+        for (auto &e : edges) {
             cin >> e[0] >> e[1] >> e[2];
         }
         cout << friendChain(edges) << "\n";

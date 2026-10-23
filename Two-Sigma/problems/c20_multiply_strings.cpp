@@ -14,8 +14,45 @@
 using namespace std;
 
 string multiplyStrings(string a, string b) {
+    if (a == "0" || b == "0") {
+        return "0";
+    }
+    // either is negative but not both
+    string answer = "";
+    if (!(a[0] == '-' && b[0] == '-') && (a[0] == '-' || b[0] == '-')) {
+        answer += '-';
+    }
+    if (a[0] == '-') {
+        a = a.substr(1);
+    }
+    if (b[0] == '-') {
+        b = b.substr(1);
+    }
+
     // your code here
-    return "";
+    int m = a.size(), n = b.size();
+    vector<int> result(m + n, 0);
+    for (int i = m - 1; i >= 0; i--) {
+        for (int j = n - 1; j >= 0; j--) {
+            int sum = result[i + j + 1] + (a[i] - '0') * (b[j] - '0');
+            result[i + j + 1] = sum % 10;
+            result[i + j] += sum / 10;
+        }
+    }
+
+    int index = 0;
+    while (index < result.size() && result[index] == 0) {
+        index += 1;
+    }
+    if (index == result.size()) {
+        return "0";
+    }
+    while (index < result.size()) {
+        answer += to_string(result[index]);
+        index += 1;
+    }
+
+    return answer;
 }
 
 // ===== I/O driver (do not edit) =====
